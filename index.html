@@ -1,0 +1,3293 @@
+<!DOCTYPE html>
+<html lang="en" data-channel="0">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Architecture of Grief — Interactive TV Exhibition</title>
+
+  <!-- Google Fonts: Expressive Sitcom, Gothic, Sci-Fi, and Broadcast OSD Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sitcom: ['Fraunces', 'Georgia', 'serif'],
+            gothic: ['Cinzel', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            osd: ['VT323', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       STUDIO AMBIENT LIGHTING & CHANNEL THEME VARIABLES
+       ========================================================================== */
+    :root {
+      --studio-glow: rgba(212, 163, 115, 0.16);
+      --studio-glow-2: rgba(59, 130, 246, 0.08);
+      --scroll-track: #141419;
+      --scroll-thumb: #52525b;
+      --osd-color: #4ade80;
+    }
+
+    html[data-channel="0"] {
+      --studio-glow: rgba(212, 163, 115, 0.15);
+      --studio-glow-2: rgba(148, 163, 184, 0.1);
+      --scroll-track: #111318;
+      --scroll-thumb: #64748b;
+      --osd-color: #4ade80;
+    }
+
+    html[data-channel="1"] {
+      --studio-glow: rgba(220, 38, 38, 0.22);
+      --studio-glow-2: rgba(251, 191, 36, 0.14);
+      --scroll-track: #eadcc5;
+      --scroll-thumb: #9b1c1c;
+      --osd-color: #fde68a;
+    }
+
+    html[data-channel="2"] {
+      --studio-glow: rgba(147, 51, 234, 0.25);
+      --studio-glow-2: rgba(16, 185, 129, 0.15);
+      --scroll-track: #120a1b;
+      --scroll-thumb: #9333ea;
+      --osd-color: #d8b4fe;
+    }
+
+    html[data-channel="3"] {
+      --studio-glow: rgba(6, 182, 212, 0.22);
+      --studio-glow-2: rgba(56, 189, 248, 0.12);
+      --scroll-track: #071016;
+      --scroll-thumb: #06b6d4;
+      --osd-color: #67e8f9;
+    }
+
+    html[data-channel="4"] {
+      --studio-glow: rgba(161, 161, 170, 0.16);
+      --studio-glow-2: rgba(99, 102, 241, 0.1);
+      --scroll-track: #141418;
+      --scroll-thumb: #71717a;
+      --osd-color: #e4e4e7;
+    }
+
+    body {
+      background-color: #07070a;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Atmospheric Living-Room / Studio Glow */
+    .studio-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 65% 55% at 42% 45%, var(--studio-glow), transparent 68%),
+        radial-gradient(ellipse 45% 45% at 75% 75%, var(--studio-glow-2), transparent 65%),
+        linear-gradient(180deg, #09090d 0%, #050507 100%);
+      transition: background 0.6s ease;
+    }
+
+    /* ==========================================================================
+       TV HARDWARE BEZEL, SPEAKER GRILLE & CRT EFFECTS
+       ========================================================================== */
+    .tv-chassis {
+      background: linear-gradient(155deg, #25252d 0%, #16161c 45%, #101014 100%);
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    .tv-inner-bezel {
+      background: #09090c;
+      box-shadow:
+        inset 0 6px 24px rgba(0, 0, 0, 0.95),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Micro-perforated Speaker Grille Texture */
+    .speaker-grille {
+      background-image: radial-gradient(rgba(0, 0, 0, 0.85) 1.2px, transparent 1.2px);
+      background-size: 5px 5px;
+      background-color: #1c1c22;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Remote Control Texture */
+    .tv-remote {
+      background: linear-gradient(170deg, #23232b 0%, #141419 60%, #0e0e12 100%);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    /* Custom Scrollbar inside TV Screen */
+    #tv-scroll-area {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    }
+    #tv-scroll-area::-webkit-scrollbar {
+      width: 9px;
+    }
+    #tv-scroll-area::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+    }
+    #tv-scroll-area::-webkit-scrollbar-thumb {
+      background-color: var(--scroll-thumb);
+      border-radius: 9999px;
+      border: 2px solid var(--scroll-track);
+    }
+
+    /* CRT Scanlines & Vignette Overlay (Toggleable) */
+    .crt-overlay {
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.16) 0px,
+          rgba(0, 0, 0, 0.16) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.45) 100%);
+    }
+
+    .crt-off .crt-overlay {
+      opacity: 0 !important;
+    }
+
+    /* Subtle Glass Screen Reflection */
+    .screen-glare {
+      pointer-events: none;
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0.045) 0%, transparent 38%, transparent 100%);
+    }
+
+    /* ==========================================================================
+       CRT POWER OFF / ON HORIZONTAL LINE COLLAPSE ANIMATION
+       ========================================================================== */
+    @keyframes crtTurnOff {
+      0% {
+        transform: scale(1, 1);
+        filter: brightness(1);
+        opacity: 1;
+      }
+      45% {
+        transform: scale(1.04, 0.015);
+        filter: brightness(2.6);
+        opacity: 1;
+      }
+      80% {
+        transform: scale(0.01, 0.012);
+        filter: brightness(4);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0, 0);
+        filter: brightness(0);
+        opacity: 0;
+      }
+    }
+
+    @keyframes crtTurnOn {
+      0% {
+        transform: scale(0.01, 0.012);
+        filter: brightness(4);
+        opacity: 0;
+      }
+      35% {
+        transform: scale(1.03, 0.018);
+        filter: brightness(2.4);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1, 1);
+        filter: brightness(1);
+        opacity: 1;
+      }
+    }
+
+    .power-turning-off {
+      animation: crtTurnOff 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .power-turning-on {
+      animation: crtTurnOn 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .power-is-off {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0, 0);
+    }
+
+    /* ==========================================================================
+       CHANNEL-SPECIFIC VISUAL TEXTURES
+       ========================================================================== */
+    /* CH 01 Sitcom Subtle Halftone Paper */
+    .sitcom-surface {
+      background-color: #f7eedc;
+      background-image: radial-gradient(rgba(155, 28, 28, 0.06) 1px, transparent 1px);
+      background-size: 14px 14px;
+      color: #211513;
+    }
+
+    /* CH 02 Gothic Midnight Texture */
+    .gothic-surface {
+      background:
+        radial-gradient(circle at 20% 10%, rgba(126, 34, 206, 0.22), transparent 50%),
+        radial-gradient(circle at 85% 85%, rgba(6, 95, 70, 0.24), transparent 52%),
+        #0d0814;
+      color: #f3e8ff;
+    }
+
+    /* CH 03 Sci-Fi Coordinate Grid */
+    .scifi-surface {
+      background-color: #060d13;
+      background-image:
+        linear-gradient(to right, rgba(6, 182, 212, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(6, 182, 212, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: #ecfeff;
+    }
+
+    /* CH 00 & CH 04 Slate Broadcast */
+    .guide-surface {
+      background: linear-gradient(180deg, #10131a 0%, #0b0d12 100%);
+      color: #f4f4f5;
+    }
+
+    /* Retro Signal Shift Scanlines inside CH 01 Demo */
+    .demo-scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.24) 0px,
+        rgba(0, 0, 0, 0.24) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    /* OSD Glow */
+    .osd-text {
+      color: var(--osd-color);
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.9), 0 0 8px var(--osd-color);
+    }
+
+    /* Card hover lift */
+    .broadcast-card {
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .broadcast-card:hover {
+      transform: translateY(-3px);
+    }
+
+    /* ==========================================================================
+       ANIMATED EXHIBIT SVG ILLUSTRATIONS
+       ========================================================================== */
+    .broadcast-card svg {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+    }
+    .broadcast-card:hover svg {
+      transform: scale(1.05);
+      filter: brightness(1.1);
+    }
+
+    .svg-origin {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @keyframes svgPulseRing {
+      0%, 100% { transform: scale(0.92); opacity: 0.45; }
+      50% { transform: scale(1.16); opacity: 1; }
+    }
+    @keyframes svgBreatheX {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(1.06); }
+    }
+    @keyframes svgFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes svgWaveFlow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -48; }
+    }
+    @keyframes svgSandFall {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes svgSpinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes svgCandleFlicker {
+      0%, 100% { transform: scale(1); opacity: 0.92; filter: drop-shadow(0 0 6px #fde68a); }
+      25% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 12px #fbbf24); }
+      50% { transform: scale(0.9); opacity: 0.78; filter: drop-shadow(0 0 4px #fde68a); }
+      75% { transform: scale(1.12); opacity: 0.96; filter: drop-shadow(0 0 10px #f59e0b); }
+    }
+    @keyframes svgShipRock {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-4px) rotate(1.5deg); }
+    }
+    @keyframes svgHoloFlicker {
+      0%, 100% { opacity: 0.25; }
+      40% { opacity: 0.9; }
+      45% { opacity: 0.35; }
+      55% { opacity: 0.95; }
+      80% { opacity: 0.55; }
+    }
+    @keyframes svgDepthPulse {
+      0%, 100% { opacity: 0.25; transform: scale(1); }
+      50% { opacity: 0.95; transform: scale(1.03); }
+    }
+    @keyframes svgGlowLine {
+      0%, 100% { opacity: 0.5; transform: scaleX(0.85); }
+      50% { opacity: 1; transform: scaleX(1.12); }
+    }
+    @keyframes svgNodePulse {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50% { transform: scale(1.38); opacity: 1; }
+    }
+    @keyframes svgReturnRed {
+      0%, 100% { fill: #e2e8f0; filter: drop-shadow(0 0 6px rgba(103, 232, 249, 0.45)); }
+      50% { fill: #dc2626; filter: drop-shadow(0 0 14px rgba(239, 68, 68, 0.85)); }
+    }
+
+    .anim-pulse-ring { animation: svgPulseRing 2.8s ease-in-out infinite; }
+    .anim-breathe-x { animation: svgBreatheX 4.2s ease-in-out infinite; }
+    .anim-float { animation: svgFloat 3.6s ease-in-out infinite; }
+    .anim-wave { stroke-dasharray: 12 6; animation: svgWaveFlow 2.6s linear infinite; }
+    .anim-wave-slow { stroke-dasharray: 8 6; animation: svgWaveFlow 3.8s linear infinite; }
+    .anim-sand { animation: svgSandFall 1.8s linear infinite; }
+    .anim-spin-slow { animation: svgSpinSlow 24s linear infinite; }
+    .anim-candle { animation: svgCandleFlicker 2.2s ease-in-out infinite; }
+    .anim-ship { animation: svgShipRock 4.4s ease-in-out infinite; }
+    .anim-holo { animation: svgHoloFlicker 3.4s ease-in-out infinite; }
+    .anim-depth-1 { animation: svgDepthPulse 3.6s ease-in-out infinite 0s; }
+    .anim-depth-2 { animation: svgDepthPulse 3.6s ease-in-out infinite 0.6s; }
+    .anim-depth-3 { animation: svgDepthPulse 3.6s ease-in-out infinite 1.2s; }
+    .anim-glow-line { animation: svgGlowLine 3.2s ease-in-out infinite; }
+    .anim-node-1 { animation: svgNodePulse 2.6s ease-in-out infinite 0s; }
+    .anim-node-2 { animation: svgNodePulse 2.6s ease-in-out infinite 0.85s; }
+    .anim-node-3 { animation: svgNodePulse 2.6s ease-in-out infinite 1.7s; }
+    .anim-return-red { animation: svgReturnRed 4s ease-in-out infinite; }
+
+    /* ==========================================================================
+       CHANNEL-SPECIFIC AMBIENT FX OVERLAYS (HEX, MAGIC, GLITCH, SIGNAL)
+       ========================================================================== */
+    .fx-layer {
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    html[data-channel="0"] .fx-ch-0,
+    html[data-channel="1"] .fx-ch-1,
+    html[data-channel="2"] .fx-ch-2,
+    html[data-channel="3"] .fx-ch-3,
+    html[data-channel="4"] .fx-ch-4 {
+      opacity: 1;
+    }
+
+    /* CH 00 & CH 04: Soft Broadcast Refresh Sweep */
+    @keyframes broadcastSweep {
+      0% { transform: translateY(-20%); opacity: 0; }
+      15% { opacity: 0.45; }
+      85% { opacity: 0.45; }
+      100% { transform: translateY(120%); opacity: 0; }
+    }
+    @keyframes guideSignalPulse {
+      0%, 100% { opacity: 0.16; transform: scale(1); }
+      50% { opacity: 0.36; transform: scale(1.08); }
+    }
+    @keyframes guideCornerBlink {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.85; }
+    }
+    .fx-signal-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 18%;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+      animation: broadcastSweep 7s linear infinite;
+    }
+    .fx-guide-glow {
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 300px;
+      height: 300px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.24), rgba(56, 189, 248, 0.14) 48%, transparent 72%);
+      filter: blur(24px);
+      animation: guideSignalPulse 6s ease-in-out infinite;
+    }
+    .fx-guide-glow-2 {
+      position: absolute;
+      bottom: -80px;
+      left: -60px;
+      width: 280px;
+      height: 280px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.18), rgba(212, 163, 115, 0.12) 50%, transparent 72%);
+      filter: blur(26px);
+      animation: guideSignalPulse 7.5s ease-in-out infinite reverse;
+    }
+    .fx-guide-frame {
+      position: absolute;
+      inset: 14px;
+      border-radius: 10px;
+      background:
+        linear-gradient(to right, rgba(251, 191, 36, 0.55) 16px, transparent 16px) 0 0,
+        linear-gradient(to bottom, rgba(251, 191, 36, 0.55) 16px, transparent 16px) 0 0,
+        linear-gradient(to left, rgba(56, 189, 248, 0.55) 16px, transparent 16px) 100% 0,
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.55) 16px, transparent 16px) 100% 0,
+        linear-gradient(to right, rgba(56, 189, 248, 0.55) 16px, transparent 16px) 0 100%,
+        linear-gradient(to top, rgba(56, 189, 248, 0.55) 16px, transparent 16px) 0 100%,
+        linear-gradient(to left, rgba(251, 191, 36, 0.55) 16px, transparent 16px) 100% 100%,
+        linear-gradient(to top, rgba(251, 191, 36, 0.55) 16px, transparent 16px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 16px 2px, 2px 16px;
+      animation: guideCornerBlink 4.5s ease-in-out infinite;
+    }
+
+    /* CH 01 (WandaVision): Scarlet Hex Perimeter, Reality Wave, Floating Hexagons & Chaos Embers */
+    @keyframes hexBorderPulse {
+      0%, 100% {
+        box-shadow: inset 0 0 38px rgba(185, 28, 28, 0.34), inset 0 0 8px rgba(220, 38, 38, 0.5);
+      }
+      50% {
+        box-shadow: inset 0 0 76px rgba(220, 38, 38, 0.58), inset 0 0 18px rgba(239, 68, 68, 0.72);
+      }
+    }
+    @keyframes hexFloat {
+      0% { transform: translateY(22px) scale(0.88) rotate(0deg); opacity: 0; }
+      20% { opacity: 0.78; }
+      80% { opacity: 0.55; }
+      100% { transform: translateY(-48px) scale(1.14) rotate(18deg); opacity: 0; }
+    }
+    @keyframes hexRealityWave {
+      0% { transform: translateX(-115%) skewX(-14deg); opacity: 0; }
+      14% { opacity: 0.62; }
+      50% { opacity: 0.36; }
+      86% { opacity: 0.55; }
+      100% { transform: translateX(135%) skewX(-14deg); opacity: 0; }
+    }
+    @keyframes hexEmberRise {
+      0% { transform: translateY(16px) scale(0.7); opacity: 0; }
+      25% { opacity: 0.85; }
+      75% { opacity: 0.6; }
+      100% { transform: translateY(-78px) translateX(12px) scale(0.4); opacity: 0; }
+    }
+    .fx-hex-border {
+      position: absolute;
+      inset: 0;
+      animation: hexBorderPulse 3.8s ease-in-out infinite;
+    }
+    .fx-hex-mesh {
+      position: absolute;
+      inset: 0;
+      opacity: 0.38;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='48' viewBox='0 0 56 48'%3E%3Cpath d='M14 2 L42 2 L54 24 L42 46 L14 46 L2 24 Z' fill='none' stroke='%23b91c1c' stroke-width='1.4' stroke-opacity='0.82'/%3E%3C/svg%3E");
+      background-size: 56px 48px;
+      -webkit-mask-image: radial-gradient(ellipse at center, transparent 40%, black 100%);
+      mask-image: radial-gradient(ellipse at center, transparent 40%, black 100%);
+    }
+    .fx-hex-wave {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 30%;
+      background: linear-gradient(90deg, transparent, rgba(220, 38, 38, 0.24), rgba(248, 113, 113, 0.16), transparent);
+      animation: hexRealityWave 7s ease-in-out infinite;
+    }
+    .fx-hex-cell {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      animation: hexFloat 6.2s ease-in-out infinite;
+      filter: drop-shadow(0 0 9px rgba(220, 38, 38, 0.78));
+    }
+    .fx-hex-ember {
+      position: absolute;
+      border-radius: 9999px;
+      background: #ef4444;
+      box-shadow: 0 0 10px rgba(220, 38, 38, 0.9);
+      animation: hexEmberRise 5.4s ease-in-out infinite;
+    }
+
+    /* CH 02 (Agatha All Along): Arcane Magic Sparks, Swirling Mist & Rotating Runes */
+    @keyframes magicRise {
+      0% { transform: translateY(20px) translateX(0px) scale(0.6); opacity: 0; }
+      20% { opacity: 0.95; }
+      50% { transform: translateY(-54px) translateX(12px) scale(1.2); opacity: 0.8; }
+      85% { opacity: 0.5; }
+      100% { transform: translateY(-125px) translateX(-10px) scale(0.45); opacity: 0; }
+    }
+    @keyframes magicMist {
+      0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.34; }
+      50% { transform: translate(22px, -16px) scale(1.16); opacity: 0.56; }
+    }
+    @keyframes arcaneSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes magicBorderGlow {
+      0%, 100% { box-shadow: inset 0 0 36px rgba(147, 51, 234, 0.24), inset 0 0 10px rgba(16, 185, 129, 0.14); }
+      50% { box-shadow: inset 0 0 64px rgba(168, 85, 247, 0.38), inset 0 0 18px rgba(16, 185, 129, 0.28); }
+    }
+    .fx-magic-border {
+      position: absolute;
+      inset: 0;
+      animation: magicBorderGlow 5.5s ease-in-out infinite;
+    }
+    .fx-magic-spark {
+      position: absolute;
+      border-radius: 9999px;
+      animation: magicRise 6s ease-in-out infinite;
+    }
+    .fx-magic-sigil {
+      position: absolute;
+      opacity: 0.18;
+      animation: arcaneSpin 42s linear infinite;
+      filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.45));
+    }
+    .fx-magic-mist-1 {
+      position: absolute;
+      bottom: -45px;
+      left: -35px;
+      width: 310px;
+      height: 220px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.4), transparent 70%);
+      filter: blur(22px);
+      animation: magicMist 7s ease-in-out infinite;
+    }
+    .fx-magic-mist-2 {
+      position: absolute;
+      top: -35px;
+      right: -35px;
+      width: 290px;
+      height: 210px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.32), transparent 70%);
+      filter: blur(22px);
+      animation: magicMist 8.2s ease-in-out infinite reverse;
+    }
+
+    /* CH 03 (VisionQuest): Digital Glitch Slices, HUD Brackets & Diagnostic Laser Scan */
+    @keyframes glitchSliceA {
+      0%, 80%, 100% { opacity: 0; transform: translateX(0); }
+      81% { opacity: 0.78; transform: translateX(-16px); }
+      83% { opacity: 0.48; transform: translateX(20px); }
+      85% { opacity: 0; transform: translateX(0); }
+      92% { opacity: 0.62; transform: translateX(10px); }
+      94% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes glitchSliceB {
+      0%, 38%, 45%, 100% { opacity: 0; transform: translateX(0); }
+      39% { opacity: 0.68; transform: translateX(18px); }
+      41% { opacity: 0.42; transform: translateX(-14px); }
+      43% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes hudScanLine {
+      0% { top: -8%; opacity: 0; }
+      10% { opacity: 0.75; }
+      90% { opacity: 0.75; }
+      100% { top: 108%; opacity: 0; }
+    }
+    @keyframes hudEdgePulse {
+      0%, 100% { box-shadow: inset 0 0 28px rgba(6, 182, 212, 0.16); }
+      50% { box-shadow: inset 0 0 48px rgba(34, 211, 238, 0.3); }
+    }
+    .fx-hud-border {
+      position: absolute;
+      inset: 0;
+      animation: hudEdgePulse 4.6s ease-in-out infinite;
+    }
+    .fx-hud-corners {
+      position: absolute;
+      inset: 12px;
+      background:
+        linear-gradient(to right, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 0 0,
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 0 0,
+        linear-gradient(to left, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 100% 0,
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 100% 0,
+        linear-gradient(to right, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 0 100%,
+        linear-gradient(to top, rgba(34, 211, 238, 0.65) 18px, transparent 18px) 0 100%,
+        linear-gradient(to left, rgba(239, 68, 68, 0.6) 18px, transparent 18px) 100% 100%,
+        linear-gradient(to top, rgba(239, 68, 68, 0.6) 18px, transparent 18px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 18px 2px, 2px 18px;
+      opacity: 0.7;
+    }
+    .fx-glitch-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      mix-blend-mode: screen;
+    }
+    .fx-glitch-a {
+      top: 22%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.9), rgba(239, 68, 68, 0.78), transparent);
+      box-shadow: 0 6px 0 rgba(34, 211, 238, 0.4);
+      animation: glitchSliceA 4.2s steps(2, end) infinite;
+    }
+    .fx-glitch-b {
+      top: 68%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.85), rgba(103, 232, 249, 0.9), transparent);
+      box-shadow: 0 -8px 0 rgba(239, 68, 68, 0.3);
+      animation: glitchSliceB 5.2s steps(2, end) infinite;
+    }
+    .fx-glitch-c {
+      top: 46%;
+      height: 16px;
+      background: linear-gradient(90deg, transparent 8%, rgba(6, 182, 212, 0.18) 45%, rgba(239, 68, 68, 0.15) 65%, transparent 92%);
+      animation: glitchSliceA 5.8s steps(2, end) infinite 1.6s;
+    }
+    .fx-hud-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.75), transparent);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.7);
+      animation: hudScanLine 5.8s linear infinite;
+    }
+
+    /* CH 04 (Off-Air Archive): Test-Card Reticle, VHS Tracking, Film Scratches & Archival Dust */
+    @keyframes archiveTracking {
+      0% { top: -10%; opacity: 0; }
+      10% { opacity: 0.75; }
+      50% { opacity: 0.4; }
+      90% { opacity: 0.7; }
+      100% { top: 110%; opacity: 0; }
+    }
+    @keyframes archiveDust {
+      0% { transform: translateY(12px) translateX(0); opacity: 0; }
+      25% { opacity: 0.72; }
+      75% { opacity: 0.48; }
+      100% { transform: translateY(-54px) translateX(12px); opacity: 0; }
+    }
+    @keyframes archiveReticleSpin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    @keyframes filmScratch {
+      0%, 88%, 100% { opacity: 0; transform: translateX(0); }
+      90% { opacity: 0.35; transform: translateX(4px); }
+      93% { opacity: 0.18; transform: translateX(-2px); }
+      96% { opacity: 0; }
+    }
+    .fx-archive-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 360px;
+      height: 360px;
+      opacity: 0.16;
+      animation: archiveReticleSpin 34s linear infinite;
+    }
+    .fx-tracking-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(228, 228, 231, 0.6), rgba(161, 161, 170, 0.38), transparent);
+      box-shadow: 0 5px 14px rgba(255, 255, 255, 0.18);
+      animation: archiveTracking 6.2s linear infinite;
+    }
+    .fx-film-scratch {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      animation: filmScratch 5.4s steps(2, end) infinite;
+    }
+    .fx-archive-dust {
+      position: absolute;
+      border-radius: 9999px;
+      background: #e4e4e7;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+      animation: archiveDust 6.8s ease-in-out infinite;
+    }
+    .fx-signal-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 18%;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+      animation: broadcastSweep 7s linear infinite;
+    }
+    .fx-guide-glow {
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 280px;
+      height: 280px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.22), rgba(56, 189, 248, 0.12) 45%, transparent 72%);
+      filter: blur(24px);
+      animation: guideSignalPulse 6s ease-in-out infinite;
+    }
+
+    /* CH 01 (WandaVision): Scarlet Hex Perimeter, Reality Wave & Floating Hexagons */
+    @keyframes hexBorderPulse {
+      0%, 100% {
+        box-shadow: inset 0 0 34px rgba(185, 28, 28, 0.3), inset 0 0 6px rgba(220, 38, 38, 0.45);
+      }
+      50% {
+        box-shadow: inset 0 0 68px rgba(220, 38, 38, 0.52), inset 0 0 16px rgba(239, 68, 68, 0.68);
+      }
+    }
+    @keyframes hexFloat {
+      0% { transform: translateY(20px) scale(0.9) rotate(0deg); opacity: 0; }
+      20% { opacity: 0.72; }
+      80% { opacity: 0.52; }
+      100% { transform: translateY(-42px) scale(1.12) rotate(14deg); opacity: 0; }
+    }
+    @keyframes hexRealityWave {
+      0% { transform: translateX(-110%) skewX(-12deg); opacity: 0; }
+      12% { opacity: 0.55; }
+      50% { opacity: 0.32; }
+      88% { opacity: 0.5; }
+      100% { transform: translateX(130%) skewX(-12deg); opacity: 0; }
+    }
+    .fx-hex-border {
+      position: absolute;
+      inset: 0;
+      animation: hexBorderPulse 4s ease-in-out infinite;
+    }
+    .fx-hex-mesh {
+      position: absolute;
+      inset: 0;
+      opacity: 0.34;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='48' viewBox='0 0 56 48'%3E%3Cpath d='M14 2 L42 2 L54 24 L42 46 L14 46 L2 24 Z' fill='none' stroke='%23b91c1c' stroke-width='1.35' stroke-opacity='0.78'/%3E%3C/svg%3E");
+      background-size: 56px 48px;
+      -webkit-mask-image: radial-gradient(ellipse at center, transparent 42%, black 100%);
+      mask-image: radial-gradient(ellipse at center, transparent 42%, black 100%);
+    }
+    .fx-hex-wave {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 28%;
+      background: linear-gradient(90deg, transparent, rgba(220, 38, 38, 0.2), rgba(248, 113, 113, 0.14), transparent);
+      animation: hexRealityWave 7.5s ease-in-out infinite;
+    }
+    .fx-hex-cell {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      animation: hexFloat 6.5s ease-in-out infinite;
+      filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.72));
+    }
+
+    /* CH 02 (Agatha All Along): Arcane Magic Sparks & Swirling Mist */
+    @keyframes magicRise {
+      0% { transform: translateY(20px) translateX(0px) scale(0.6); opacity: 0; }
+      20% { opacity: 0.9; }
+      50% { transform: translateY(-45px) translateX(10px) scale(1.15); opacity: 0.75; }
+      85% { opacity: 0.5; }
+      100% { transform: translateY(-110px) translateX(-8px) scale(0.5); opacity: 0; }
+    }
+    @keyframes magicMist {
+      0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.28; }
+      50% { transform: translate(18px, -12px) scale(1.12); opacity: 0.48; }
+    }
+    .fx-magic-spark {
+      position: absolute;
+      border-radius: 9999px;
+      animation: magicRise 6s ease-in-out infinite;
+    }
+    .fx-magic-mist-1 {
+      position: absolute;
+      bottom: -40px;
+      left: -30px;
+      width: 280px;
+      height: 200px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.35), transparent 70%);
+      filter: blur(20px);
+      animation: magicMist 7.5s ease-in-out infinite;
+    }
+    .fx-magic-mist-2 {
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 260px;
+      height: 200px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.28), transparent 70%);
+      filter: blur(22px);
+      animation: magicMist 8.5s ease-in-out infinite reverse;
+    }
+
+    /* CH 03 (VisionQuest): Digital Glitch Slices & Diagnostic Laser Scan */
+    @keyframes glitchSliceA {
+      0%, 84%, 100% { opacity: 0; transform: translateX(0); }
+      85% { opacity: 0.65; transform: translateX(-14px); }
+      87% { opacity: 0.4; transform: translateX(18px); }
+      89% { opacity: 0; transform: translateX(0); }
+      94% { opacity: 0.5; transform: translateX(8px); }
+      96% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes glitchSliceB {
+      0%, 42%, 47%, 100% { opacity: 0; transform: translateX(0); }
+      43% { opacity: 0.55; transform: translateX(16px); }
+      45% { opacity: 0.35; transform: translateX(-12px); }
+      46% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes hudScanLine {
+      0% { top: -8%; opacity: 0; }
+      10% { opacity: 0.65; }
+      90% { opacity: 0.65; }
+      100% { top: 108%; opacity: 0; }
+    }
+    .fx-glitch-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      mix-blend-mode: screen;
+    }
+    .fx-glitch-a {
+      top: 24%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.85), rgba(239, 68, 68, 0.7), transparent);
+      box-shadow: 0 6px 0 rgba(34, 211, 238, 0.35);
+      animation: glitchSliceA 4.6s steps(2, end) infinite;
+    }
+    .fx-glitch-b {
+      top: 67%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.75), rgba(103, 232, 249, 0.85), transparent);
+      box-shadow: 0 -8px 0 rgba(239, 68, 68, 0.25);
+      animation: glitchSliceB 5.8s steps(2, end) infinite;
+    }
+    .fx-glitch-c {
+      top: 48%;
+      height: 14px;
+      background: linear-gradient(90deg, transparent 10%, rgba(6, 182, 212, 0.14) 45%, rgba(239, 68, 68, 0.12) 65%, transparent 90%);
+      animation: glitchSliceA 6.4s steps(2, end) infinite 1.8s;
+    }
+    .fx-hud-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.65), transparent);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.6);
+      animation: hudScanLine 6.5s linear infinite;
+    }
+
+    /* CH 04 (Off-Air Archive): Test-Card Reticle, VHS Tracking & Archival Dust */
+    @keyframes archiveTracking {
+      0% { top: -10%; opacity: 0; }
+      10% { opacity: 0.7; }
+      50% { opacity: 0.35; }
+      90% { opacity: 0.65; }
+      100% { top: 110%; opacity: 0; }
+    }
+    @keyframes archiveDust {
+      0% { transform: translateY(12px) translateX(0); opacity: 0; }
+      25% { opacity: 0.65; }
+      75% { opacity: 0.45; }
+      100% { transform: translateY(-48px) translateX(10px); opacity: 0; }
+    }
+    @keyframes archiveReticleSpin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .fx-archive-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 340px;
+      height: 340px;
+      opacity: 0.14;
+      animation: archiveReticleSpin 38s linear infinite;
+    }
+    .fx-tracking-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(228, 228, 231, 0.55), rgba(161, 161, 170, 0.35), transparent);
+      box-shadow: 0 5px 12px rgba(255, 255, 255, 0.14);
+      animation: archiveTracking 6.8s linear infinite;
+    }
+    .fx-archive-dust {
+      position: absolute;
+      border-radius: 9999px;
+      background: #e4e4e7;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+      animation: archiveDust 7s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #channel-fx-layer * {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-white/20 selection:text-white">
+  <!-- Studio Ambient Backdrop -->
+  <div class="studio-backdrop" aria-hidden="true"></div>
+
+  <!-- Main Interactive TV Studio Stage -->
+  <div class="relative z-10 min-h-screen flex flex-col justify-center px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-6">
+    <div class="w-full max-w-[1380px] mx-auto flex flex-col lg:flex-row items-stretch gap-5 lg:gap-6">
+
+      <!-- ====================================================================
+           CENTERPIECE INTERACTIVE TELEVISION CONSOLE
+           ==================================================================== -->
+      <section aria-label="Interactive Television Exhibition Console" class="flex-1 min-w-0 flex flex-col">
+        <!-- Outer TV Chassis -->
+        <div class="tv-chassis rounded-[28px] sm:rounded-[34px] p-3 sm:p-5 border border-white/10 flex flex-col flex-1">
+
+          <!-- Top Micro Broadcast Header on Bezel -->
+          <div class="flex items-center justify-between px-2 pb-2.5 text-[10px] sm:text-[11px] font-mono tracking-[0.2em] uppercase text-zinc-400">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+              <span>Architecture of Grief • Live Broadcast</span>
+            </div>
+            <span id="bezel-channel-readout" class="text-zinc-300">STANDBY // OFF</span>
+          </div>
+
+          <!-- Inner Dark Screen Bezel -->
+          <div id="tv-bezel" class="tv-inner-bezel relative rounded-2xl p-1.5 sm:p-2 overflow-hidden flex-1 flex flex-col">
+
+            <!-- TV Screen Viewport Container -->
+            <div class="relative w-full h-[68vh] sm:h-[72vh] lg:h-[76vh] min-h-[480px] max-h-[820px] rounded-xl overflow-hidden bg-black">
+
+              <!-- Standby / Powered Off Screen Layer -->
+              <div
+                id="standby-screen"
+                class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#050507] text-center p-6"
+              >
+                <div class="w-14 h-14 rounded-full border border-zinc-800 flex items-center justify-center mb-4">
+                  <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-5.364a9 9 0 11-12.728 0" />
+                  </svg>
+                </div>
+                <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-500 mb-2">Architecture of Grief</p>
+                <p class="font-osd text-2xl sm:text-3xl tracking-widest text-zinc-300">SIGNAL STANDBY</p>
+                <p class="font-mono text-xs text-zinc-500 mt-2 max-w-xs">
+                  The television is currently off. Press the <span class="text-red-400">POWER</span> button on the remote or below to tune in to the exhibition.
+                </p>
+                <button
+                  type="button"
+                  onclick="togglePower()"
+                  class="mt-6 px-5 py-2.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white font-mono text-xs uppercase tracking-widest transition-colors shadow-lg shadow-red-950/60"
+                >
+                  Power On TV
+                </button>
+              </div>
+
+              <!-- Active Broadcast Screen Wrapper (Animated on Power Off/On) -->
+              <div id="tv-power-wrapper" class="relative w-full h-full power-is-off">
+                <!-- Internally Scrollable Channel Content Area -->
+                <div id="tv-scroll-area" class="w-full h-full overflow-y-auto scroll-smooth">
+
+                  <!-- ========================================================
+                       CH 00: BROADCAST GUIDE & CURATORIAL NOTE
+                       ======================================================== -->
+                  <article id="channel-0" data-channel-panel="0" class="guide-surface min-h-full p-5 sm:p-8 lg:p-10">
+                    <!-- SMPTE Color Bars Accent Strip -->
+                    <div class="w-full h-2.5 rounded-full overflow-hidden flex mb-7 shadow-inner" aria-hidden="true">
+                      <div class="flex-1 bg-[#d4d4d8]"></div>
+                      <div class="flex-1 bg-[#facc15]"></div>
+                      <div class="flex-1 bg-[#22d3ee]"></div>
+                      <div class="flex-1 bg-[#4ade80]"></div>
+                      <div class="flex-1 bg-[#e879f9]"></div>
+                      <div class="flex-1 bg-[#ef4444]"></div>
+                      <div class="flex-1 bg-[#3b82f6]"></div>
+                    </div>
+
+                    <!-- Masthead -->
+                    <div class="flex flex-wrap items-start justify-between gap-4 pb-7 border-b border-white/10">
+                      <div class="max-w-3xl">
+                        <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-amber-300/90 mb-2">
+                          CH 00 • Broadcast Guide &amp; Curatorial Manifesto
+                        </p>
+                        <h1 class="font-serif text-3xl sm:text-5xl font-bold text-white leading-[1.1]">
+                          Architecture of Grief
+                          <span class="block mt-1.5 font-normal italic text-zinc-300 text-xl sm:text-3xl">
+                            Life, Death, and Rebirth in the WandaVision Trilogy
+                          </span>
+                        </h1>
+                      </div>
+                    </div>
+
+                    <!-- Curatorial Note Plaque -->
+                    <div class="mt-7 rounded-2xl bg-[#141821] border border-white/15 p-6 sm:p-8 shadow-xl relative overflow-hidden">
+                      <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-amber-300 via-red-500 to-cyan-400"></div>
+                      <div class="flex items-center justify-between gap-2 mb-4">
+                        <h2 class="font-mono text-xs uppercase tracking-[0.22em] text-zinc-400">
+                          Curatorial Note • Personal Stance &amp; Framing
+                        </h2>
+                        <span class="font-mono text-[11px] text-zinc-500">EXHIBITION THESIS</span>
+                      </div>
+
+                      <div id="curatorial-note-text" class="space-y-4 text-zinc-200 text-sm sm:text-base leading-[1.82] font-light">
+                        <p>
+                          Superhero television is often written off as loud spectacle: commercial entertainment built to distract rather than move us. <em class="text-white font-serif">Architecture of Grief</em> pushes back on that dismissal by reading <em class="text-zinc-100">WandaVision</em>, <em class="text-zinc-100">Agatha All Along</em>, and <em class="text-zinc-100">VisionQuest</em> as a connected study of how people endure loss.
+                        </p>
+                        <p>
+                          Rather than treating grief as a single feeling or a plot knot to tie up neatly, the trilogy traces a full cycle of <strong class="font-medium text-white">Life, Death, and Rebirth</strong>, using shifting television forms to mirror how characters cope inside. In <em class="text-zinc-100">WandaVision</em>, grief is externalized: Wanda Maximoff reshapes reality into nostalgic sitcoms, staging a comforting domestic routine to keep an unbearable absence at bay. In <em class="text-zinc-100">Agatha All Along</em>, the tone darkens toward Death, trading suburban gloss for gothic stagecraft, ritual, and song to reckon with legacy, motherhood, and the cost of outrunning mortality. Finally, <em class="text-zinc-100">VisionQuest</em> turns inward toward Rebirth, using spare, cerebral sci-fi to explore internalized grief, where memory, selfhood, and love have to be rebuilt piece by piece.
+                        </p>
+                        <p>
+                          Bringing together visual frames, musical motifs, set design, and character dynamics, this exhibit argues that serialized pop television can hold real emotional weight. When sitcom borders sit beside witchy folklore and sterile digital space, the medium itself becomes part of the argument. My stance is straightforward: these stories stay with viewers not because of franchise lore, but because they refuse tidy closure, showing that love and grief stay tangled together, and that remaking yourself after loss is one of the most human stories art can tell.
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Clickable TV Guide Schedule -->
+                    <div class="mt-9">
+                      <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-mono text-xs uppercase tracking-[0.22em] text-zinc-400">
+                          TV Guide Schedule • Select a Channel to Tune In
+                        </h2>
+                        <span class="font-mono text-[11px] text-zinc-500 hidden sm:inline">USE REMOTE OR CLICK BELOW</span>
+                      </div>
+
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <!-- CH 01 Guide Item -->
+                        <button
+                          type="button"
+                          onclick="tuneChannel(1)"
+                          class="broadcast-card text-left rounded-xl bg-[#151820] hover:bg-[#1c1a20] border border-red-500/25 hover:border-red-400/60 p-4 flex items-start gap-4"
+                        >
+                          <div class="px-3 py-2 rounded-lg bg-red-950/70 border border-red-500/40 font-osd text-2xl leading-none text-amber-200 shrink-0">
+                            CH 01
+                          </div>
+                          <div>
+                            <p class="font-mono text-[10px] uppercase tracking-widest text-red-300">Channel 01 • Retro Sitcom Broadcast</p>
+                            <h3 class="font-sitcom text-lg text-white font-semibold mt-0.5">WandaVision: LIFE</h3>
+                            <p class="text-xs text-zinc-400 mt-1">Externalized grief, 4:3 denial framing, sitcom masks &amp; interactive Signal Shift demo.</p>
+                          </div>
+                        </button>
+
+                        <!-- CH 02 Guide Item -->
+                        <button
+                          type="button"
+                          onclick="tuneChannel(2)"
+                          class="broadcast-card text-left rounded-xl bg-[#151820] hover:bg-[#1a1524] border border-purple-500/25 hover:border-purple-400/60 p-4 flex items-start gap-4"
+                        >
+                          <div class="px-3 py-2 rounded-lg bg-purple-950/70 border border-purple-500/40 font-osd text-2xl leading-none text-purple-200 shrink-0">
+                            CH 02
+                          </div>
+                          <div>
+                            <p class="font-mono text-[10px] uppercase tracking-widest text-purple-300">Channel 02 • Late-Night Gothic VHS</p>
+                            <h3 class="font-gothic text-lg text-white font-bold mt-0.5">Agatha All Along: DEATH</h3>
+                            <p class="text-xs text-zinc-400 mt-1">Folklore, fractured time &amp; tarot, motherhood &amp; Witches' Road Motif Decoder.</p>
+                          </div>
+                        </button>
+
+                        <!-- CH 03 Guide Item -->
+                        <button
+                          type="button"
+                          onclick="tuneChannel(3)"
+                          class="broadcast-card text-left rounded-xl bg-[#151820] hover:bg-[#121c24] border border-cyan-500/25 hover:border-cyan-400/60 p-4 flex items-start gap-4"
+                        >
+                          <div class="px-3 py-2 rounded-lg bg-cyan-950/70 border border-cyan-500/40 font-osd text-2xl leading-none text-cyan-200 shrink-0">
+                            CH 03
+                          </div>
+                          <div>
+                            <p class="font-mono text-[10px] uppercase tracking-widest text-cyan-300">Channel 03 • Sci-Fi Diagnostic HUD</p>
+                            <h3 class="font-mono text-base text-white font-semibold mt-0.5">VisionQuest: REBIRTH</h3>
+                            <p class="text-xs text-zinc-400 mt-1">Ship of Theseus, Tommy &amp; Vision returning to red, Ultron &amp; Contrast Wall.</p>
+                          </div>
+                        </button>
+
+                        <!-- CH 04 Guide Item -->
+                        <button
+                          type="button"
+                          onclick="tuneChannel(4)"
+                          class="broadcast-card text-left rounded-xl bg-[#151820] hover:bg-[#1c1f28] border border-zinc-500/25 hover:border-zinc-300/60 p-4 flex items-start gap-4"
+                        >
+                          <div class="px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-600 font-osd text-2xl leading-none text-zinc-200 shrink-0">
+                            CH 04
+                          </div>
+                          <div>
+                            <p class="font-mono text-[10px] uppercase tracking-widest text-zinc-400">Sign-Off • Complete Directory</p>
+                            <h3 class="font-serif text-lg text-white font-semibold mt-0.5">Off-Air Archive &amp; Credits</h3>
+                            <p class="text-xs text-zinc-400 mt-1">Browse all 9 curated pieces in one index plus editable curator credits.</p>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+
+                  <!-- ========================================================
+                       CH 01: WANDAVISION (CHANNEL 01: LIFE — Retro Sitcom)
+                       ======================================================== -->
+                  <article id="channel-1" data-channel-panel="1" class="hidden sitcom-surface min-h-full p-5 sm:p-8 lg:p-10">
+                    <!-- Archival Broadcast Still (Top of Channel 01) -->
+                    <figure class="mb-7 rounded-2xl overflow-hidden border-2 border-[#2b1a17] bg-[#140e0d] shadow-lg relative group">
+                      <div class="relative w-full aspect-[16/9] max-h-[340px] bg-[#181312] overflow-hidden flex items-center justify-center">
+                        <img
+                          id="ch1-hero-img"
+                          src="images/wandavision-sitcom.jpg"
+                          alt="Wanda and Vision smiling together on their 1950s black-and-white sitcom sofa"
+                          class="w-full h-full object-cover object-top grayscale contrast-110 transition-transform duration-700 group-hover:scale-[1.02]"
+                          onload="handleCh1HeroLoad()"
+                          onerror="handleCh1HeroError()"
+                        />
+
+                        <!-- Subtle Vintage Vignette Overlay -->
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25"></div>
+
+                        <!-- Fallback Prompt when Local File Is Not Yet Hosted -->
+                        <div
+                          id="ch1-hero-fallback"
+                          class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-5 bg-[#1b1211]/95 text-[#fdf6e3]"
+                        >
+                          <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-300/90 mb-1.5">
+                            Channel 01 Top Still
+                          </p>
+                          <p class="font-sitcom text-lg sm:text-xl font-semibold">
+                            Wanda &amp; Vision (1950s Broadcast Still)
+                          </p>
+                          <p class="font-mono text-[11px] text-zinc-300 mt-1.5 max-w-md">
+                            Click below to preview your photo right now. For GitHub Pages, save the image as <span class="text-amber-200">images/wandavision-sitcom.jpg</span>.
+                          </p>
+                          <label
+                            for="ch1-hero-upload"
+                            class="mt-4 cursor-pointer px-4 py-2 rounded-full bg-[#9b1c1c] hover:bg-[#b91c1c] text-[#fdf6e3] font-mono text-xs uppercase tracking-wider transition-colors"
+                          >
+                            Load Photo Here
+                          </label>
+                        </div>
+
+                        <!-- Quick Replace Button (Visible on Hover Once Loaded) -->
+                        <label
+                          for="ch1-hero-upload"
+                          title="Change Channel 01 Banner Photo"
+                          class="cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-black/75 hover:bg-black text-[#fdf6e3] border border-white/20 font-mono text-[10px] uppercase tracking-wider"
+                        >
+                          Change Photo
+                        </label>
+                        <input
+                          id="ch1-hero-upload"
+                          type="file"
+                          accept="image/*"
+                          class="hidden"
+                          onchange="uploadCh1Hero(event)"
+                        />
+                      </div>
+
+                      <figcaption class="px-4 py-2.5 bg-[#211513] border-t border-[#9b1c1c]/40 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#e7d7bf]">
+                        <span>ARCHIVAL STILL // 1950s WESTVIEW BROADCAST</span>
+                        <span class="text-amber-200/80 uppercase tracking-wider">Filmed Before a Live Studio Audience</span>
+                      </figcaption>
+                    </figure>
+
+                    <!-- Mid-Century Broadcast Banner -->
+                    <div class="border-y-2 border-[#9b1c1c] py-4 mb-7 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="flex items-center gap-3">
+                        <!-- Mid-Century Starburst SVG -->
+                        <svg class="w-9 h-9 text-[#9b1c1c] shrink-0" viewBox="0 0 40 40" fill="currentColor">
+                          <path d="M20 0L22.8 14.2L34.1 5.9L25.8 17.2L40 20L25.8 22.8L34.1 34.1L22.8 25.8L20 40L17.2 25.8L5.9 34.1L14.2 22.8L0 20L14.2 17.2L5.9 5.9L17.2 14.2Z"/>
+                        </svg>
+                        <div>
+                          <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#9b1c1c] font-semibold">
+                            CH 01 • Westview Broadcasting Network • Channel 01
+                          </p>
+                          <h2 class="font-sitcom text-3xl sm:text-4xl font-bold text-[#1f1311] leading-tight">
+                            LIFE <span class="italic font-medium text-[#9b1c1c]">: WandaVision</span>
+                          </h2>
+                        </div>
+                      </div>
+                      <span class="self-start sm:self-center px-3 py-1 rounded-full bg-[#9b1c1c] text-[#fdf6e3] font-mono text-[11px] uppercase tracking-wider">
+                        Externalized Grief &amp; Escapism
+                      </span>
+                    </div>
+
+                    <p class="text-sm sm:text-base text-[#3b2622] leading-relaxed max-w-3xl mb-7">
+                      Set against the rhythm of an imagined studio audience, Channel 01 looks at how Wanda Maximoff turns mid-century domestic nostalgia into a shelter, using sitcom framing, heartfelt dialogue, and the borrowed childhood of Billy and Tommy to keep grief outside the yard.
+                    </p>
+
+                    <!-- Interactive Feature: Signal Shift (4:3 B&W Sitcom vs 2.39:1 Reality) -->
+                    <div class="rounded-2xl bg-[#efe2ca] border-2 border-[#9b1c1c]/30 p-5 sm:p-6 shadow-md mb-9">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                          <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#9b1c1c] font-semibold">
+                            Interactive Broadcast Stage • Signal Shift
+                          </p>
+                          <h3 class="font-sitcom text-xl sm:text-2xl font-bold text-[#1f1311]">
+                            Illusion vs. Reality Framing
+                          </h3>
+                        </div>
+                        <div class="inline-flex rounded-full bg-[#241715] p-1 self-start">
+                          <button
+                            type="button"
+                            id="sig-btn-sitcom"
+                            onclick="setSignalShift('sitcom')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-mono transition-all bg-[#fdf6e3] text-[#1f1311] font-semibold"
+                          >
+                            4:3 B&amp;W Sitcom
+                          </button>
+                          <button
+                            type="button"
+                            id="sig-btn-reality"
+                            onclick="setSignalShift('reality')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-mono transition-all text-zinc-300 hover:text-white"
+                          >
+                            2.39:1 Reality
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Visual Stage -->
+                      <div class="relative w-full h-52 sm:h-64 rounded-xl bg-[#0d0a0a] overflow-hidden border-2 border-[#2b1a17] flex items-center justify-center">
+                        <div
+                          id="sig-viewport"
+                          class="relative h-full w-[64%] sm:w-[48%] transition-all duration-700 ease-in-out overflow-hidden border-x-2 border-white/20 flex items-center justify-center"
+                          style="background: radial-gradient(circle at 50% 45%, #d4d4d8 0%, #52525b 58%, #18181b 100%); filter: grayscale(100%) contrast(115%);"
+                        >
+                          <div id="sig-scanlines" class="absolute inset-0 demo-scanlines opacity-75 transition-opacity duration-500"></div>
+
+                          <!-- Living Room / Hex Breach Vector Scene -->
+                          <svg class="w-4/5 h-4/5 relative z-10" viewBox="0 0 400 220" fill="none">
+                            <rect x="130" y="26" width="140" height="82" rx="4" stroke="rgba(255,255,255,0.6)" stroke-width="2" />
+                            <line x1="200" y1="26" x2="200" y2="108" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" />
+                            <line x1="130" y1="67" x2="270" y2="67" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" />
+                            <path d="M90 152 C90 132, 112 128, 200 128 C288 128, 310 132, 310 152 L318 178 L82 178 Z" fill="rgba(18,16,18,0.8)" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" />
+                            <path id="sig-hex-crack" d="M200 12 L172 64 L222 96 L184 148 L216 206" stroke="#ef4444" stroke-width="3" stroke-linecap="round" class="opacity-0 transition-opacity duration-700" />
+                            <text id="sig-label" x="200" y="203" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="2">
+                              4:3 SITCOM ILLUSION • DENIAL
+                            </text>
+                          </svg>
+
+                          <!-- Widescreen Letterbox Bars -->
+                          <div id="sig-bar-top" class="absolute top-0 left-0 right-0 h-0 bg-black transition-all duration-700 z-20"></div>
+                          <div id="sig-bar-bottom" class="absolute bottom-0 left-0 right-0 h-0 bg-black transition-all duration-700 z-20"></div>
+                        </div>
+                      </div>
+
+                      <p id="sig-caption" class="mt-4 text-xs sm:text-sm text-[#2c1b18] leading-relaxed">
+                        <strong class="text-[#9b1c1c]">4:3 B&amp;W Sitcom Illusion (Denial):</strong> Boxed television margins and monochrome charm literally fence out external trauma, keeping Wanda's domestic fantasy neatly contained within a 22-minute script.
+                      </p>
+                    </div>
+
+                    <!-- 3 Curated Exhibits Grid -->
+                    <div class="mb-3 flex items-center justify-between">
+                      <h3 class="font-mono text-xs uppercase tracking-[0.2em] text-[#9b1c1c] font-semibold">
+                        Curated Broadcast Exhibits (Click to Read Wall Label)
+                      </h3>
+                      <span class="font-mono text-[11px] text-[#6b4c46]">03 PIECES</span>
+                    </div>
+                    <div id="grid-ch-1" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+                  </article>
+
+                  <!-- ========================================================
+                       CH 02: AGATHA ALL ALONG (CHANNEL 02: DEATH — Gothic VHS)
+                       ======================================================== -->
+                  <article id="channel-2" data-channel-panel="2" class="hidden gothic-surface min-h-full p-5 sm:p-8 lg:p-10 relative">
+                    <!-- Archival Broadcast Still (Top of Channel 02) -->
+                    <figure class="mb-7 rounded-2xl overflow-hidden border border-purple-400/35 bg-[#11091c] shadow-xl relative group">
+                      <div class="relative w-full aspect-[16/9] max-h-[340px] bg-[#140b22] overflow-hidden flex items-center justify-center">
+                        <img
+                          id="ch2-hero-img"
+                          src="images/agatha-coven.jpg"
+                          alt="Archival still from Agatha All Along"
+                          class="w-full h-full object-cover object-center contrast-105 transition-transform duration-700 group-hover:scale-[1.02]"
+                          onload="handleChannelHeroLoad(2)"
+                          onerror="handleChannelHeroError(2)"
+                        />
+
+                        <!-- Subtle Gothic Vignette Overlay -->
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0814]/80 via-transparent to-black/30"></div>
+
+                        <!-- Fallback Prompt when Local File Is Not Yet Hosted -->
+                        <div
+                          id="ch2-hero-fallback"
+                          class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-5 bg-[#12091e]/95 text-purple-50"
+                        >
+                          <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300 mb-1.5">
+                            Channel 02 Top Still
+                          </p>
+                          <p class="font-gothic text-lg sm:text-xl font-bold text-amber-100">
+                            Agatha All Along (Midnight Broadcast Still)
+                          </p>
+                          <p class="font-mono text-[11px] text-purple-200/80 mt-1.5 max-w-md">
+                            Click below to preview your photo right now. For GitHub Pages, save the image as <span class="text-amber-200">images/agatha-coven.jpg</span>.
+                          </p>
+                          <label
+                            for="ch2-hero-upload"
+                            class="mt-4 cursor-pointer px-4 py-2 rounded-full bg-purple-700 hover:bg-purple-600 text-purple-50 border border-amber-300/40 font-mono text-xs uppercase tracking-wider transition-colors"
+                          >
+                            Load Photo Here
+                          </label>
+                        </div>
+
+                        <!-- Quick Replace Button (Visible on Hover Once Loaded) -->
+                        <label
+                          for="ch2-hero-upload"
+                          title="Change Channel 02 Banner Photo"
+                          class="cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-black/75 hover:bg-black text-purple-50 border border-purple-300/30 font-mono text-[10px] uppercase tracking-wider"
+                        >
+                          Change Photo
+                        </label>
+                        <input
+                          id="ch2-hero-upload"
+                          type="file"
+                          accept="image/*"
+                          class="hidden"
+                          onchange="uploadChannelHero(2, event)"
+                        />
+                      </div>
+
+                      <figcaption class="px-4 py-2.5 bg-[#160d24] border-t border-purple-400/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-purple-200/80">
+                        <span>ARCHIVAL STILL // MIDNIGHT COVEN BROADCAST</span>
+                        <span class="text-emerald-300/90 uppercase tracking-wider">Down, Down, Down the Witches' Road</span>
+                      </figcaption>
+                    </figure>
+
+                    <!-- Late-Night VHS Tracking Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-7 border-b border-purple-400/25 font-osd text-lg sm:text-xl tracking-widest">
+                      <div class="flex items-center gap-3 text-emerald-300">
+                        <span>PLAY &#9654;</span>
+                        <span class="text-purple-300/70">SP // LATE-NIGHT FOLKLORE</span>
+                      </div>
+                      <span class="text-amber-200/80">OCT 31 • 03:14:09 AM</span>
+                    </div>
+
+                    <!-- Gothic Header -->
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+                      <div>
+                        <p class="font-mono text-[11px] uppercase tracking-[0.24em] text-amber-300/85 mb-2">
+                          CH 02 • Midnight Coven Broadcast • Channel 02
+                        </p>
+                        <h2 class="font-gothic text-3xl sm:text-4xl font-bold text-purple-50 tracking-wide">
+                          DEATH <span class="font-normal text-purple-300">: Agatha All Along</span>
+                        </h2>
+                      </div>
+                      <span class="self-start px-3 py-1 rounded-full bg-purple-950/90 border border-amber-400/35 text-amber-200 font-mono text-[11px] uppercase tracking-wider">
+                        Confrontation, Ritual &amp; Legacy
+                      </span>
+                    </div>
+
+                    <p class="text-sm sm:text-base text-purple-100/80 leading-relaxed max-w-3xl mb-7">
+                      Trading suburban daylight for shadowy woods, candlelit rooms, and folkloric chant, Channel 02 faces the reality of Death head-on, asking how motherhood, ritual, and memory endure when we try to outrun mortality.
+                    </p>
+
+                    <!-- Interactive Feature: Witches' Road Motif Decoder -->
+                    <div class="rounded-2xl bg-[#160d24]/90 border border-purple-400/30 p-5 sm:p-6 shadow-xl mb-9">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                          <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300">
+                            Interactive Curatorial Decoder
+                          </p>
+                          <h3 class="font-gothic text-xl sm:text-2xl text-amber-100 mt-0.5">
+                            The Witches’ Road Motif Decoder
+                          </h3>
+                        </div>
+                        <span class="font-mono text-[11px] text-purple-300/70">SELECT A SYMBOLIC MOTIF</span>
+                      </div>
+
+                      <!-- 3 Clickable Motif Buttons -->
+                      <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5">
+                        <button
+                          type="button"
+                          data-motif-btn="road"
+                          onclick="selectMotif('road')"
+                          class="motif-btn rounded-xl p-3 sm:p-4 border text-left transition-all"
+                        >
+                          <span class="block font-mono text-[10px] uppercase tracking-widest opacity-75">Motif I</span>
+                          <span class="block font-gothic text-sm sm:text-lg font-bold mt-0.5">The Road</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-motif-btn="coven"
+                          onclick="selectMotif('coven')"
+                          class="motif-btn rounded-xl p-3 sm:p-4 border text-left transition-all"
+                        >
+                          <span class="block font-mono text-[10px] uppercase tracking-widest opacity-75">Motif II</span>
+                          <span class="block font-gothic text-sm sm:text-lg font-bold mt-0.5">The Coven</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-motif-btn="song"
+                          onclick="selectMotif('song')"
+                          class="motif-btn rounded-xl p-3 sm:p-4 border text-left transition-all"
+                        >
+                          <span class="block font-mono text-[10px] uppercase tracking-widest opacity-75">Motif III</span>
+                          <span class="block font-gothic text-sm sm:text-lg font-bold mt-0.5">The Song</span>
+                        </button>
+                      </div>
+
+                      <!-- Decoded Commentary Panel -->
+                      <div class="rounded-xl bg-black/40 border border-amber-300/20 p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <h4 id="motif-title" class="font-gothic text-lg sm:text-xl text-amber-200"></h4>
+                          <span id="motif-tag" class="font-mono text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/30 text-emerald-300"></span>
+                        </div>
+                        <p id="motif-body" class="text-sm text-purple-100/85 leading-relaxed"></p>
+                      </div>
+                    </div>
+
+                    <!-- 3 Curated Exhibits Grid -->
+                    <div class="mb-3 flex items-center justify-between">
+                      <h3 class="font-mono text-xs uppercase tracking-[0.2em] text-amber-200/90">
+                        Curated Gothic Exhibits (Click to Read Wall Label)
+                      </h3>
+                      <span class="font-mono text-[11px] text-purple-300/70">03 PIECES</span>
+                    </div>
+                    <div id="grid-ch-2" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+                  </article>
+
+                  <!-- ========================================================
+                       CH 03: VISIONQUEST (CHANNEL 03: REBIRTH — Sci-Fi HUD)
+                       ======================================================== -->
+                  <article id="channel-3" data-channel-panel="3" class="hidden scifi-surface min-h-full p-5 sm:p-8 lg:p-10">
+                    <!-- Archival Broadcast Still (Top of Channel 03) -->
+                    <figure class="mb-7 rounded-2xl overflow-hidden border border-cyan-400/35 bg-[#071117] shadow-xl relative group">
+                      <div class="relative w-full aspect-[16/9] max-h-[340px] bg-[#08131b] overflow-hidden flex items-center justify-center">
+                        <img
+                          id="ch3-hero-img"
+                          src="images/visionquest-still.jpg"
+                          alt="Archival still from VisionQuest"
+                          class="w-full h-full object-cover object-center contrast-105 transition-transform duration-700 group-hover:scale-[1.02]"
+                          onload="handleChannelHeroLoad(3)"
+                          onerror="handleChannelHeroError(3)"
+                        />
+
+                        <!-- Subtle Diagnostic Vignette Overlay -->
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060d13]/80 via-transparent to-black/30"></div>
+
+                        <!-- Fallback Prompt when Local File Is Not Yet Hosted -->
+                        <div
+                          id="ch3-hero-fallback"
+                          class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-5 bg-[#08141d]/95 text-cyan-50"
+                        >
+                          <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-cyan-400 mb-1.5">
+                            Channel 03 Top Still
+                          </p>
+                          <p class="font-mono text-lg sm:text-xl font-semibold text-white">
+                            VisionQuest (Telemetry Feed Still)
+                          </p>
+                          <p class="font-mono text-[11px] text-cyan-100/75 mt-1.5 max-w-md">
+                            Click below to preview your photo right now. For GitHub Pages, save the image as <span class="text-cyan-300">images/visionquest-still.jpg</span>.
+                          </p>
+                          <label
+                            for="ch3-hero-upload"
+                            class="mt-4 cursor-pointer px-4 py-2 rounded-full bg-cyan-600 hover:bg-cyan-500 text-zinc-950 font-mono text-xs font-semibold uppercase tracking-wider transition-colors"
+                          >
+                            Load Photo Here
+                          </label>
+                        </div>
+
+                        <!-- Quick Replace Button (Visible on Hover Once Loaded) -->
+                        <label
+                          for="ch3-hero-upload"
+                          title="Change Channel 03 Banner Photo"
+                          class="cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-black/75 hover:bg-black text-cyan-50 border border-cyan-400/35 font-mono text-[10px] uppercase tracking-wider"
+                        >
+                          Change Photo
+                        </label>
+                        <input
+                          id="ch3-hero-upload"
+                          type="file"
+                          accept="image/*"
+                          class="hidden"
+                          onchange="uploadChannelHero(3, event)"
+                        />
+                      </div>
+
+                      <figcaption class="px-4 py-2.5 bg-[#09151f] border-t border-cyan-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-cyan-200/80">
+                        <span>DIAGNOSTIC FRAME // VISIONQUEST TELEMETRY</span>
+                        <span class="text-cyan-300/90 uppercase tracking-wider">Memory Reconstruction Feed</span>
+                      </figcaption>
+                    </figure>
+
+                    <!-- Clinical Telemetry Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-7 border-b border-cyan-500/25 font-mono text-[11px] text-cyan-300/80">
+                      <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        <span>DIAGNOSTIC FEED // CH 03 // MEM.STATE: RECONSTRUCTING</span>
+                      </div>
+                      <span>PARADOX: THESEUS.04</span>
+                    </div>
+
+                    <!-- Sci-Fi Header -->
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+                      <div>
+                        <p class="font-mono text-[11px] uppercase tracking-[0.24em] text-cyan-400 mb-2">
+                          CH 03 • Cerebral Telemetry Broadcast • Channel 03
+                        </p>
+                        <h2 class="font-mono text-3xl sm:text-4xl font-semibold text-white tracking-tight">
+                          REBIRTH <span class="text-cyan-300 font-normal">// VisionQuest</span>
+                        </h2>
+                      </div>
+                      <span class="self-start px-3 py-1 rounded-md bg-cyan-950/90 border border-cyan-400/40 text-cyan-200 font-mono text-[11px] uppercase tracking-wider">
+                        Internalized Grief &amp; Identity
+                      </span>
+                    </div>
+
+                    <p class="text-sm sm:text-base text-cyan-50/80 leading-relaxed max-w-3xl mb-7">
+                      Stripping away sitcom comfort and gothic theater, Channel 03 enters quiet, measured sci-fi, looking closely at internalized grief and what it takes to rebuild a sense of self from restored yet distant memories.
+                    </p>
+
+                    <!-- Interactive Feature: Grief Architecture Contrast Wall -->
+                    <div class="rounded-2xl bg-[#09141d]/95 border border-cyan-400/30 p-5 sm:p-6 shadow-xl mb-9">
+                      <div class="mb-4">
+                        <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-cyan-400">
+                          Interactive Psychological Diagnostic • Contrast Wall
+                        </p>
+                        <h3 class="font-mono text-lg sm:text-xl font-semibold text-white mt-0.5">
+                          Grief Architecture: Externalized vs. Internalized
+                        </h3>
+                      </div>
+
+                      <!-- 4 Dimension Selector Buttons -->
+                      <div class="flex flex-wrap gap-2 mb-5">
+                        <button type="button" data-contrast-btn="coping" onclick="selectContrast('coping')" class="contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all">
+                          01. Coping Mechanism
+                        </button>
+                        <button type="button" data-contrast-btn="visual" onclick="selectContrast('visual')" class="contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all">
+                          02. Visual Language
+                        </button>
+                        <button type="button" data-contrast-btn="impact" onclick="selectContrast('impact')" class="contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all">
+                          03. Impact on Others
+                        </button>
+                        <button type="button" data-contrast-btn="identity" onclick="selectContrast('identity')" class="contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all">
+                          04. Path to Identity
+                        </button>
+                      </div>
+
+                      <!-- Side-by-Side Comparison Readout -->
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-xl bg-red-950/25 border border-red-400/30 p-5">
+                          <div class="flex items-center justify-between pb-3 mb-3 border-b border-red-400/20">
+                            <span class="font-mono text-[11px] uppercase tracking-wider text-red-300">Wanda Maximoff</span>
+                            <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-red-500/20 text-red-200">EXTERNALIZED</span>
+                          </div>
+                          <h4 id="cw-wanda-title" class="font-serif text-lg text-amber-50 font-semibold"></h4>
+                          <p id="cw-wanda-body" class="mt-2 text-xs sm:text-sm text-zinc-300 leading-relaxed"></p>
+                        </div>
+
+                        <div class="rounded-xl bg-cyan-950/30 border border-cyan-400/35 p-5">
+                          <div class="flex items-center justify-between pb-3 mb-3 border-b border-cyan-400/20">
+                            <span class="font-mono text-[11px] uppercase tracking-wider text-cyan-300">Vision</span>
+                            <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">INTERNALIZED</span>
+                          </div>
+                          <h4 id="cw-vision-title" class="font-mono text-base text-cyan-50 font-semibold"></h4>
+                          <p id="cw-vision-body" class="mt-2 text-xs sm:text-sm text-cyan-50/80 leading-relaxed"></p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 3 Curated Exhibits Grid -->
+                    <div class="mb-3 flex items-center justify-between">
+                      <h3 class="font-mono text-xs uppercase tracking-[0.2em] text-cyan-300">
+                        Curated Telemetry Exhibits (Click to Read Wall Label)
+                      </h3>
+                      <span class="font-mono text-[11px] text-cyan-400/70">03 PIECES</span>
+                    </div>
+                    <div id="grid-ch-3" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+                  </article>
+
+                  <!-- ========================================================
+                       CH 04: OFF-AIR ARCHIVE & CREDITS
+                       ======================================================== -->
+                  <article id="channel-4" data-channel-panel="4" class="hidden guide-surface min-h-full p-5 sm:p-8 lg:p-10">
+                    <!-- Test-Card Sign-Off Strip -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-6 mb-7 border-b border-white/15">
+                      <div>
+                        <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-400 mb-1.5">
+                          CH 04 • Broadcast Sign-Off &amp; Complete Catalog
+                        </p>
+                        <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">
+                          Off-Air Archive &amp; Credits
+                        </h2>
+                      </div>
+                      <span class="px-3 py-1 rounded bg-white/10 font-mono text-xs text-zinc-300">
+                        ALL 09 EXHIBITS INDEXED
+                      </span>
+                    </div>
+
+                    <!-- Complete Clickable Directory of All 9 Pieces -->
+                    <div class="mb-9">
+                      <h3 class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-400 mb-4">
+                        Master Exhibition Directory (Click Any Entry to Open Wall Label)
+                      </h3>
+                      <div id="archive-directory" class="divide-y divide-white/10 rounded-2xl border border-white/15 bg-[#12151e] overflow-hidden"></div>
+                    </div>
+
+                    <!-- Editable Curator Credit Block & Framing Note -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div class="rounded-2xl bg-[#141720] border border-white/15 p-6">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                          <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-300">
+                            Curator Credits
+                          </span>
+                          <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-zinc-400">
+                            CLICK TEXT TO EDIT
+                          </span>
+                        </div>
+                        <p
+                          id="editable-curator-credit"
+                          contenteditable="true"
+                          spellcheck="false"
+                          class="font-serif text-xl text-white p-2 -mx-2 rounded-lg hover:bg-white/5 focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-amber-300/60"
+                        >
+                          Zoe Faustine S. Arde • Arts 1
+                        </p>
+                        <p class="font-mono text-xs text-zinc-400 mt-3">
+                          Final Requirement: Exhibition Curation<br />
+                          Virtual Broadcast Archive • Deployed via GitHub Pages
+                        </p>
+                      </div>
+
+                      <div class="rounded-2xl bg-[#141720] border border-white/15 p-6">
+                        <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300 block mb-3">
+                          Curatorial Framing Note
+                        </span>
+                        <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                          Framing this exhibit as a television set mirrors how the trilogy works: just as <em class="text-white">WandaVision</em>, <em class="text-white">Agatha All Along</em>, and <em class="text-white">VisionQuest</em> shift genres to process grief, switching channels lets you feel how visual form shapes what an emotion carries.
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+
+                </div><!-- /#tv-scroll-area -->
+
+                <!-- Channel-Specific Ambient FX Layer (Pointer-Events-None) -->
+                <div id="channel-fx-layer" aria-hidden="true" class="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+                  <!-- CH 00: Broadcast Guide Studio Framing, Dual Signal Glow & Sweep -->
+                  <div class="fx-layer fx-ch-0 absolute inset-0">
+                    <div class="fx-guide-glow"></div>
+                    <div class="fx-guide-glow-2"></div>
+                    <div class="fx-guide-frame"></div>
+                    <div class="fx-signal-bar"></div>
+                  </div>
+
+                  <!-- CH 01: WandaVision Scarlet Hex Perimeter, Reality Wave & Chaos Embers -->
+                  <div class="fx-layer fx-ch-1 absolute inset-0">
+                    <div class="fx-hex-mesh"></div>
+                    <div class="fx-hex-border"></div>
+                    <div class="fx-hex-wave"></div>
+                    <svg class="fx-hex-cell" style="top: 14%; left: 3%; animation-delay: 0s;" viewBox="0 0 50 50" fill="none">
+                      <polygon points="25,3 45,14 45,36 25,47 5,36 5,14" stroke="#b91c1c" stroke-width="2" fill="rgba(220,38,38,0.14)" />
+                    </svg>
+                    <svg class="fx-hex-cell" style="top: 48%; right: 2.5%; width: 56px; height: 56px; animation-delay: 1.9s;" viewBox="0 0 50 50" fill="none">
+                      <polygon points="25,3 45,14 45,36 25,47 5,36 5,14" stroke="#dc2626" stroke-width="1.8" fill="rgba(239,68,68,0.12)" />
+                    </svg>
+                    <svg class="fx-hex-cell" style="bottom: 14%; left: 5%; width: 38px; height: 38px; animation-delay: 3.6s;" viewBox="0 0 50 50" fill="none">
+                      <polygon points="25,3 45,14 45,36 25,47 5,36 5,14" stroke="#991b1b" stroke-width="2.2" fill="rgba(185,28,28,0.14)" />
+                    </svg>
+                    <svg class="fx-hex-cell" style="top: 24%; right: 7%; width: 32px; height: 32px; animation-delay: 2.9s;" viewBox="0 0 50 50" fill="none">
+                      <polygon points="25,3 45,14 45,36 25,47 5,36 5,14" stroke="#ef4444" stroke-width="2" fill="rgba(248,113,113,0.12)" />
+                    </svg>
+                    <svg class="fx-hex-cell" style="bottom: 24%; right: 5%; width: 42px; height: 42px; animation-delay: 4.8s;" viewBox="0 0 50 50" fill="none">
+                      <polygon points="25,3 45,14 45,36 25,47 5,36 5,14" stroke="#dc2626" stroke-width="1.8" fill="rgba(220,38,38,0.12)" />
+                    </svg>
+                    <span class="fx-hex-ember" style="left: 9%; bottom: 16%; width: 4px; height: 4px; animation-delay: 0.4s;"></span>
+                    <span class="fx-hex-ember" style="left: 28%; bottom: 8%; width: 3px; height: 3px; animation-delay: 2.1s;"></span>
+                    <span class="fx-hex-ember" style="right: 12%; bottom: 20%; width: 4px; height: 4px; animation-delay: 1.5s;"></span>
+                    <span class="fx-hex-ember" style="right: 26%; bottom: 10%; width: 3px; height: 3px; animation-delay: 3.4s;"></span>
+                  </div>
+
+                  <!-- CH 02: Agatha All Along Arcane Magic Mist, Rotating Sigils & Sparks -->
+                  <div class="fx-layer fx-ch-2 absolute inset-0">
+                    <div class="fx-magic-border"></div>
+                    <div class="fx-magic-mist-1"></div>
+                    <div class="fx-magic-mist-2"></div>
+                    <svg class="fx-magic-sigil" style="top: -30px; right: -30px; width: 190px; height: 190px;" viewBox="0 0 200 200" fill="none">
+                      <circle cx="100" cy="100" r="82" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="6 4" />
+                      <circle cx="100" cy="100" r="58" stroke="#34d399" stroke-width="1" />
+                      <polygon points="100,22 168,140 32,140" stroke="#fde68a" stroke-width="1" />
+                      <polygon points="100,178 168,60 32,60" stroke="#c084fc" stroke-width="1" />
+                    </svg>
+                    <svg class="fx-magic-sigil" style="bottom: -40px; left: -40px; width: 170px; height: 170px; animation-direction: reverse;" viewBox="0 0 200 200" fill="none">
+                      <circle cx="100" cy="100" r="78" stroke="#10b981" stroke-width="1.2" stroke-dasharray="4 6" />
+                      <polygon points="100,26 164,136 36,136" stroke="#c084fc" stroke-width="1" />
+                    </svg>
+                    <span class="fx-magic-spark" style="left: 8%; bottom: 12%; width: 6px; height: 6px; background: #c084fc; box-shadow: 0 0 12px #a855f7; animation-delay: 0s; animation-duration: 5.5s;"></span>
+                    <span class="fx-magic-spark" style="left: 22%; bottom: 6%; width: 4px; height: 4px; background: #34d399; box-shadow: 0 0 10px #10b981; animation-delay: 1.4s; animation-duration: 6.8s;"></span>
+                    <span class="fx-magic-spark" style="left: 44%; bottom: 10%; width: 3.5px; height: 3.5px; background: #fde68a; box-shadow: 0 0 10px #fbbf24; animation-delay: 2.9s; animation-duration: 5.9s;"></span>
+                    <span class="fx-magic-spark" style="right: 16%; bottom: 18%; width: 5px; height: 5px; background: #fde68a; box-shadow: 0 0 12px #fbbf24; animation-delay: 2.3s; animation-duration: 6.2s;"></span>
+                    <span class="fx-magic-spark" style="right: 6%; bottom: 10%; width: 7px; height: 7px; background: #c084fc; box-shadow: 0 0 14px #9333ea; animation-delay: 3.5s; animation-duration: 7.4s;"></span>
+                    <span class="fx-magic-spark" style="right: 30%; bottom: 8%; width: 4px; height: 4px; background: #34d399; box-shadow: 0 0 12px #10b981; animation-delay: 4.2s; animation-duration: 6.4s;"></span>
+                  </div>
+
+                  <!-- CH 03: VisionQuest Diagnostic HUD Brackets, Laser Scan & Chromatic Glitches -->
+                  <div class="fx-layer fx-ch-3 absolute inset-0">
+                    <div class="fx-hud-border"></div>
+                    <div class="fx-hud-corners"></div>
+                    <div class="fx-hud-scan"></div>
+                    <div class="fx-glitch-bar fx-glitch-a"></div>
+                    <div class="fx-glitch-bar fx-glitch-b"></div>
+                    <div class="fx-glitch-bar fx-glitch-c"></div>
+                  </div>
+
+                  <!-- CH 04: Off-Air Archive Test-Card Reticle, VHS Tracking, Film Scratches & Dust -->
+                  <div class="fx-layer fx-ch-4 absolute inset-0">
+                    <svg class="fx-archive-reticle" viewBox="0 0 200 200" fill="none">
+                      <circle cx="100" cy="100" r="88" stroke="#e4e4e7" stroke-width="1" stroke-dasharray="6 6" />
+                      <circle cx="100" cy="100" r="56" stroke="#a1a1aa" stroke-width="0.9" />
+                      <line x1="100" y1="4" x2="100" y2="196" stroke="#e4e4e7" stroke-width="0.7" />
+                      <line x1="4" y1="100" x2="196" y2="100" stroke="#e4e4e7" stroke-width="0.7" />
+                    </svg>
+                    <div class="fx-tracking-line"></div>
+                    <div class="fx-film-scratch" style="left: 18%; animation-delay: 0.8s;"></div>
+                    <div class="fx-film-scratch" style="right: 24%; animation-delay: 3.1s;"></div>
+                    <div class="fx-signal-bar" style="animation-duration: 9s;"></div>
+                    <span class="fx-archive-dust" style="left: 12%; bottom: 18%; width: 3px; height: 3px; animation-delay: 0s;"></span>
+                    <span class="fx-archive-dust" style="left: 34%; bottom: 10%; width: 2px; height: 2px; animation-delay: 2.2s;"></span>
+                    <span class="fx-archive-dust" style="right: 22%; bottom: 22%; width: 3px; height: 3px; animation-delay: 1.3s;"></span>
+                    <span class="fx-archive-dust" style="right: 10%; bottom: 12%; width: 2.5px; height: 2.5px; animation-delay: 3.7s;"></span>
+                    <span class="fx-archive-dust" style="left: 62%; bottom: 14%; width: 2px; height: 2px; animation-delay: 4.5s;"></span>
+                  </div>
+                </div>
+
+                <!-- Retro On-Screen Display (OSD) Badge -->
+                <div
+                  id="tv-osd"
+                  class="pointer-events-none absolute top-4 right-4 z-30 px-3.5 py-1.5 rounded-lg bg-black/75 border border-white/15 backdrop-blur-sm transition-opacity duration-500 opacity-0"
+                >
+                  <p id="tv-osd-text" class="font-osd text-2xl sm:text-3xl leading-none tracking-wider osd-text">
+                    CH 00 // GUIDE
+                  </p>
+                </div>
+
+                <!-- Animated Static Snow Burst Canvas (~250ms on channel switch) -->
+                <canvas
+                  id="static-canvas"
+                  class="pointer-events-none absolute inset-0 w-full h-full z-40 hidden"
+                ></canvas>
+
+                <!-- CRT Scanlines & Vignette Overlay -->
+                <div class="crt-overlay absolute inset-0 z-20"></div>
+                <!-- Subtle Glass Screen Glare -->
+                <div class="screen-glare absolute inset-0 z-20"></div>
+
+              </div><!-- /#tv-power-wrapper -->
+            </div><!-- /screen container -->
+          </div><!-- /#tv-bezel -->
+
+          <!-- Bottom TV Console Panel: Speaker Grilles, Brand Plate & Power LED -->
+          <div class="mt-3.5 px-2 flex items-center justify-between gap-4">
+            <div class="speaker-grille hidden sm:block h-5 w-28 md:w-40 rounded-md"></div>
+
+            <div class="flex items-center gap-3 mx-auto sm:mx-0">
+              <span class="font-mono text-[11px] tracking-[0.28em] uppercase text-zinc-400 font-semibold">
+                HEXVISION • TRILOGY CRT
+              </span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="speaker-grille hidden md:block h-5 w-28 rounded-md"></div>
+              <div class="flex items-center gap-2 pl-2">
+                <span id="power-led" class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444] transition-all"></span>
+                <span id="power-led-label" class="font-mono text-[10px] uppercase tracking-widest text-zinc-400">STANDBY</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           DOCKED TV REMOTE CONTROL (DESKTOP SIDEBAR)
+           ==================================================================== -->
+      <aside
+        aria-label="Television Remote Control"
+        class="hidden lg:flex flex-col justify-between tv-remote w-64 shrink-0 rounded-[30px] border border-white/10 p-5 select-none"
+      >
+        <div>
+          <!-- IR Blaster Dot & Top Controls -->
+          <div class="flex items-center justify-between mb-5">
+            <button
+              type="button"
+              onclick="togglePower()"
+              aria-label="Toggle TV Power"
+              class="w-11 h-11 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-900/50 transition-all"
+              title="Power On / Off"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-5.364a9 9 0 11-12.728 0" />
+              </svg>
+            </button>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">IR REMOTE</span>
+              <span class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-500/40"></span>
+            </div>
+          </div>
+
+          <!-- CRT FX & Audio Mute Toggles -->
+          <div class="grid grid-cols-2 gap-2 mb-5">
+            <button
+              type="button"
+              onclick="toggleCrtFx()"
+              id="remote-crt-btn"
+              class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between font-mono text-[11px] text-zinc-200 transition-colors"
+            >
+              <span>CRT</span>
+              <span id="remote-crt-status" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">ON</span>
+            </button>
+            <button
+              type="button"
+              onclick="toggleMute()"
+              id="remote-audio-btn"
+              class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between font-mono text-[11px] text-zinc-200 transition-colors"
+              title="Mute / Unmute Channel Music"
+            >
+              <span>AUDIO</span>
+              <span id="remote-audio-status" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">ON</span>
+            </button>
+          </div>
+
+          <!-- Direct Channel Buttons -->
+          <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 mb-2.5">
+            Direct Channels
+          </p>
+          <div class="space-y-2 mb-6">
+            <button type="button" data-remote-ch="0" onclick="tuneChannel(0)" class="remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between">
+              <span>CH 00</span>
+              <span class="text-[10px] opacity-80">GUIDE / NOTE</span>
+            </button>
+            <button type="button" data-remote-ch="1" onclick="tuneChannel(1)" class="remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between">
+              <span>CH 01</span>
+              <span class="text-[10px] opacity-80">LIFE • SITCOM</span>
+            </button>
+            <button type="button" data-remote-ch="2" onclick="tuneChannel(2)" class="remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between">
+              <span>CH 02</span>
+              <span class="text-[10px] opacity-80">DEATH • GOTHIC</span>
+            </button>
+            <button type="button" data-remote-ch="3" onclick="tuneChannel(3)" class="remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between">
+              <span>CH 03</span>
+              <span class="text-[10px] opacity-80">REBIRTH • HUD</span>
+            </button>
+            <button type="button" data-remote-ch="4" onclick="tuneChannel(4)" class="remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between">
+              <span>CH 04</span>
+              <span class="text-[10px] opacity-80">ARCHIVE</span>
+            </button>
+          </div>
+
+          <!-- Channel Surf Rocker (CH ▲ / CH ▼) -->
+          <div class="rounded-2xl bg-black/40 border border-white/10 p-3">
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 text-center mb-2">
+              Channel Surf
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onclick="surfChannel(-1)"
+                class="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 font-mono text-xs text-white transition-all"
+                title="Previous Channel (Arrow Up/Left)"
+              >
+                CH &#9660;
+              </button>
+              <button
+                type="button"
+                onclick="surfChannel(1)"
+                class="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 font-mono text-xs text-white transition-all"
+                title="Next Channel (Arrow Down/Right)"
+              >
+                CH &#9650;
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Keyboard Shortcut Legend -->
+        <div class="pt-4 mt-4 border-t border-white/10 text-[10px] font-mono text-zinc-500 space-y-1">
+          <p class="text-zinc-400">KEYBOARD CONTROLS:</p>
+          <p>&larr; / &rarr; or &uarr; / &darr; : Surf Channels</p>
+          <p>0 – 4 : Direct Tune</p>
+          <p>ESC : Close Wall Label</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       RESPONSIVE MOBILE / TABLET FIXED BOTTOM CHANNEL BAR
+       ======================================================================== -->
+  <nav
+    aria-label="Mobile TV Remote Bar"
+    class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#121217]/95 backdrop-blur-xl border-t border-white/15 px-3 py-2.5"
+  >
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <!-- Power & CRT FX -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onclick="togglePower()"
+          aria-label="Toggle TV Power"
+          class="w-9 h-9 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-5.364a9 9 0 11-12.728 0" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onclick="toggleCrtFx()"
+          id="mobile-crt-btn"
+          class="px-2.5 h-9 rounded-lg bg-white/10 border border-white/10 font-mono text-[10px] text-emerald-300"
+        >
+          CRT:ON
+        </button>
+        <button
+          type="button"
+          onclick="toggleMute()"
+          id="mobile-audio-btn"
+          class="px-2.5 h-9 rounded-lg bg-white/10 border border-white/10 font-mono text-[10px] text-emerald-300"
+          aria-label="Toggle Channel Music"
+        >
+          VOL:ON
+        </button>
+      </div>
+
+      <!-- Scrollable Direct Channel Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button type="button" data-mobile-ch="0" onclick="tuneChannel(0)" class="mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0">00</button>
+        <button type="button" data-mobile-ch="1" onclick="tuneChannel(1)" class="mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0">01</button>
+        <button type="button" data-mobile-ch="2" onclick="tuneChannel(2)" class="mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0">02</button>
+        <button type="button" data-mobile-ch="3" onclick="tuneChannel(3)" class="mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0">03</button>
+        <button type="button" data-mobile-ch="4" onclick="tuneChannel(4)" class="mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0">04</button>
+      </div>
+
+      <!-- Surf Arrows -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="surfChannel(-1)" aria-label="Previous Channel" class="w-8 h-9 rounded-lg bg-zinc-800 border border-white/10 text-xs font-mono text-white">&#9660;</button>
+        <button type="button" onclick="surfChannel(1)" aria-label="Next Channel" class="w-8 h-9 rounded-lg bg-zinc-800 border border-white/10 text-xs font-mono text-white">&#9650;</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ========================================================================
+       BROADCAST WALL-LABEL MODAL (HIGH-CONTRAST READER)
+       ======================================================================== -->
+  <div
+    id="wall-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md"
+    onclick="handleModalBackdrop(event)"
+  >
+    <div class="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#13141b] border border-white/15 shadow-2xl text-zinc-100">
+      <!-- Sticky Top Bar -->
+      <div class="sticky top-0 z-20 flex items-center justify-between gap-3 px-6 py-4 bg-[#13141b]/95 backdrop-blur border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <span id="modal-catalog" class="font-mono text-xs px-2.5 py-1 rounded bg-white/10 text-white"></span>
+          <span id="modal-channel-tag" class="font-mono text-xs uppercase tracking-wider"></span>
+        </div>
+        <button
+          type="button"
+          onclick="closeModal()"
+          aria-label="Close wall label"
+          class="p-2 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white transition-colors"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 sm:p-8">
+        <!-- Enlarged Wall-Label Photo Plate (Loads GitHub Image with Animated SVG Fallback) -->
+        <div id="modal-visual" class="relative w-full h-56 sm:h-72 rounded-2xl overflow-hidden border border-white/10 mb-6 bg-black group"></div>
+
+        <!-- Title & Metadata -->
+        <div class="pb-5 border-b border-white/10">
+          <p id="modal-category" class="font-mono text-xs uppercase tracking-widest text-zinc-400"></p>
+          <h3 id="modal-title" class="font-serif text-2xl sm:text-3xl text-white font-semibold mt-1.5"></h3>
+          <p id="modal-meta" class="font-mono text-xs text-zinc-400 mt-2"></p>
+        </div>
+
+        <!-- Expanded Curatorial Commentary -->
+        <div id="modal-paragraphs" class="mt-6 space-y-4 text-zinc-200 text-sm sm:text-base leading-[1.82] font-light"></div>
+
+        <!-- Optional YouTube Clip / Screening Deck -->
+        <div id="modal-youtube-box" class="hidden mt-6 rounded-2xl bg-black/50 border border-white/15 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-red-300">
+              Broadcast Reference Clip
+            </span>
+            <a
+              id="modal-youtube-external"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-mono text-[11px] text-zinc-300 hover:text-white underline"
+            >
+              Watch on YouTube &nearr;
+            </a>
+          </div>
+          <div id="modal-youtube-embed-wrap" class="hidden aspect-video w-full rounded-xl overflow-hidden bg-black border border-white/10">
+            <iframe
+              id="modal-youtube-iframe"
+              class="w-full h-full"
+              title="YouTube screening reference"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <p id="modal-youtube-note" class="hidden text-xs text-zinc-400 mt-1">
+            Embedded playback is unavailable in this preview frame; use the link above to open it on YouTube.
+          </p>
+        </div>
+
+        <!-- Curator's Reflection Callout -->
+        <div class="mt-7 rounded-2xl bg-white/[0.04] border border-white/15 p-5">
+          <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-300 mb-2">
+            Curator’s Reflection
+          </p>
+          <p id="modal-reflection" class="font-serif italic text-white text-base leading-relaxed"></p>
+        </div>
+
+        <!-- Prev / Next Exhibit Navigation -->
+        <div class="mt-7 pt-5 border-t border-white/10 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onclick="stepModal(-1)"
+            class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/15 font-mono text-xs text-zinc-200 transition-colors"
+          >
+            &larr; Previous Piece
+          </button>
+          <button
+            type="button"
+            onclick="stepModal(1)"
+            class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/15 font-mono text-xs text-zinc-200 transition-colors"
+          >
+            Next Piece &rarr;
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       EXHIBITION DATA & INTERACTIVE TV ENGINE
+       ======================================================================== -->
+  <script>
+    /**
+     * Channel Metadata for OSD, Bezel Readouts & Background Audio
+     */
+    const CHANNELS = [
+      { id: 0, code: 'CH 00', osd: 'CH 00 // GUIDE: CURATORIAL NOTE', bezel: 'CH 00 // GUIDE', audio: 'audio/ch0-guide.mp3' },
+      { id: 1, code: 'CH 01', osd: 'CH 01 // LIFE: WANDAVISION', bezel: 'CH 01 // WANDAVISION', audio: 'audio/ch1-wandavision.mp3' },
+      { id: 2, code: 'CH 02', osd: 'CH 02 // DEATH: AGATHA ALL ALONG', bezel: 'CH 02 // AGATHA ALL ALONG', audio: 'audio/ch2-agatha.mp3' },
+      { id: 3, code: 'CH 03', osd: 'CH 03 // REBIRTH: VISIONQUEST', bezel: 'CH 03 // VISIONQUEST', audio: 'audio/ch3-visionquest.mp3' },
+      { id: 4, code: 'CH 04', osd: 'CH 04 // OFF-AIR ARCHIVE & CREDITS', bezel: 'CH 04 // ARCHIVE', audio: 'audio/ch4-archive.mp3' }
+    ];
+
+    /**
+     * 9 Curated Exhibits across Channels 01, 02, and 03
+     * Wall label lengths are intentionally varied (2, 3, 4, and 5 paragraphs) to match each piece's weight.
+     */
+    const EXHIBITS = [
+      // ==================== CH 01: WANDAVISION (LIFE) ====================
+      {
+        id: 'exh-01',
+        catalog: 'EXH-01',
+        channel: 1,
+        channelTag: 'CH 01 • LIFE: WANDAVISION',
+        category: 'Visual Craft',
+        title: 'Framing Denial: The Aspect-Ratio Shift',
+        meta: 'Medium: Broadcast Framing & Cinematography • 2021',
+        modalImage: 'images/exh-01-aspect-ratio.jpg',
+        shortDesc: 'How moving between boxed 4:3 black-and-white and 2.39:1 widescreen marks the thin line between nostalgia and grief.',
+        paragraphs: [
+          'In most shows, aspect ratio is simply a technical setting you stop noticing after the first minute. In WandaVision, it behaves like an emotional border. Opening in a tight 4:3 black-and-white frame recalls mid-century sitcoms where every misunderstanding gets resolved before the commercial break and permanent loss never enters the living room.',
+          'Those vertical sidebars do more than mimic vintage television: they physically crowd out the outside world. Inside that square, Wanda Maximoff can control who walks through the front door, what gets spoken aloud, and when the camera cuts away from anything uncomfortable.',
+          'The illusion cracks whenever outside reality pushes against the Hex. A bright red toy helicopter in a monochrome hedge, a distorted voice breaking through a kitchen radio, or S.W.O.R.D. agents watching from the perimeter all force the image to widen into 2.39:1 cinematic widescreen. Instead of feeling liberating, that sudden stretch leaves Wanda exposed, because the wider frame lets in everything she has been trying to hold back.',
+          'By turning screen dimensions into a visual gauge for denial, the series proves that television form can carry grief before a single character names it. Watching the bars slide back feels like watching someone’s carefully built defenses give way in real time.'
+        ],
+        reflection: 'Nostalgia feels like a safe room, until you notice the walls you built to keep pain out are keeping you trapped inside.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#231211"/>
+            <rect x="26" y="30" width="348" height="160" rx="6" fill="none" stroke="#f87171" stroke-opacity="0.55" class="anim-wave-slow"/>
+            <rect x="98" y="20" width="204" height="180" rx="4" fill="#18181b" stroke="#fdf6e3" stroke-width="2" class="svg-origin anim-breathe-x"/>
+            <circle cx="200" cy="110" r="32" fill="none" stroke="#dc2626" stroke-width="2.5" class="svg-origin anim-pulse-ring"/>
+            <circle cx="200" cy="110" r="9" fill="#dc2626" class="svg-origin anim-node-1"/>
+            <text x="112" y="40" fill="#fdf6e3" font-family="JetBrains Mono" font-size="10">4:3 DENIAL</text>
+            <text x="274" y="182" fill="#f87171" font-family="JetBrains Mono" font-size="10">2.39:1 REALITY</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-02',
+        catalog: 'EXH-02',
+        channel: 1,
+        channelTag: 'CH 01 • LIFE: WANDAVISION',
+        category: 'Dialogue as Thesis',
+        title: '"What is grief, if not love persevering?"',
+        meta: 'Medium: Screenplay Excerpt & Archival Text • Episode 8 ("Previously On")',
+        modalImage: 'images/exh-02-grief-quote.jpg',
+        shortDesc: 'A quiet line of dialogue that treats grief not as a flaw to fix, but as love that refuses to stop.',
+        paragraphs: [
+          'Spoken by Vision in a dimly lit room long before Westview ever takes shape, this line sits at the emotional center of all three shows. Rather than promising Wanda that sorrow will eventually fade away, Vision names grief for what it actually feels like from the inside: love with nowhere left to go, still insisting on staying alive.',
+          'The reason the sentence traveled far beyond superhero fandom, turning up in personal essays, eulogies, and late-night posts, is that it refuses easy comfort. Placed here on Channel 01, it reframes Wanda’s entire sitcom illusion. Her denial causes real harm to the people around her, yet what drives it is not simple malice, but a fierce, unyielding devotion trying to outlast an impossible goodbye.'
+        ],
+        reflection: 'Good writing does not rush past heartbreak; it gives you honest words to live with it.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#1e1010"/>
+            <rect x="20" y="18" width="360" height="184" rx="4" fill="none" stroke="#fde68a" stroke-opacity="0.3" class="svg-origin anim-depth-1"/>
+            <text x="200" y="80" text-anchor="middle" fill="#f87171" font-family="Georgia" font-size="40" opacity="0.55" class="svg-origin anim-float">“</text>
+            <text x="200" y="106" text-anchor="middle" fill="#fdf6e3" font-family="Playfair Display, Georgia" font-style="italic" font-size="17">What is grief,</text>
+            <text x="200" y="132" text-anchor="middle" fill="#fdf6e3" font-family="Playfair Display, Georgia" font-style="italic" font-size="17">if not love persevering?</text>
+            <line x1="148" y1="154" x2="252" y2="154" stroke="#ef4444" stroke-width="2" class="svg-origin anim-glow-line"/>
+            <text x="200" y="176" text-anchor="middle" fill="#d6c7b2" font-family="JetBrains Mono" font-size="9" letter-spacing="2">EPISODE 08 • ARCHIVAL THESIS</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-03',
+        catalog: 'EXH-03',
+        channel: 1,
+        channelTag: 'CH 01 • LIFE: WANDAVISION',
+        category: 'Family & Impermanence',
+        title: 'Billy and Tommy: Growing Up Inside Borrowed Time',
+        meta: 'Medium: Character Arc & Sitcom Motif • Episodes 3–9 (2021)',
+        modalImage: 'images/exh-03-billy-tommy.jpg',
+        shortDesc: 'How Wanda and Vision’s twin sons turn an imagined sitcom life into real love, making the final goodbye unbearable.',
+        paragraphs: [
+          'When Billy and Tommy arrive in Westview, they begin as the classic sitcom next step: a rapid pregnancy, a hurried birth, and a house suddenly full of noise. Yet the boys refuse to stay mere props in Wanda’s fantasy. By aging themselves up whenever they want a puppy or a little more freedom, they introduce the one thing Wanda’s frozen television world cannot control: time moving forward.',
+          'What makes Billy and Tommy devastating is how real their bond feels even inside an illusion. Their bickering, their Halloween costumes, and their contrasting abilities (Tommy’s restless speed and Billy’s quiet empathy) give Wanda a genuine family to protect rather than a rehearsed script. They also become the living thread that carries this story beyond Channel 01, with their spirits and legacy echoing straight into Agatha All Along and VisionQuest.',
+          'By the finale, tucking the twins into bed while the crimson Hex closes in turns Wanda’s grief from an abstract idea into a parent’s quiet heartbreak. Thanking them for choosing her as their mom strips away all superhero spectacle, showing that even a borrowed life leaves behind real love that refuses to vanish when the broadcast ends.'
+        ],
+        reflection: 'Even a life built on borrowed time leaves behind love too real to disappear when the screen goes dark.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#1a0f0f"/>
+            <!-- Outer Crimson Hex Frame -->
+            <polygon points="200,18 338,62 338,158 200,202 62,158 62,62" fill="none" stroke="#dc2626" stroke-opacity="0.45" stroke-width="1.8" class="svg-origin anim-depth-1"/>
+            <!-- Shared Bond Wave -->
+            <path d="M138 110 Q200 72, 262 110 Q200 148, 138 110" fill="none" stroke="#fde68a" stroke-opacity="0.55" stroke-width="1.5" class="anim-wave-slow"/>
+            <!-- Billy Node (Empathy / Blue-Violet Aura) -->
+            <g class="svg-origin anim-float">
+              <circle cx="138" cy="110" r="28" fill="none" stroke="#60a5fa" stroke-width="1.8" class="svg-origin anim-pulse-ring"/>
+              <circle cx="138" cy="110" r="12" fill="#3b82f6" fill-opacity="0.85" class="svg-origin anim-node-1"/>
+              <text x="138" y="154" text-anchor="middle" fill="#bfdbfe" font-family="JetBrains Mono" font-size="9" letter-spacing="1.5">BILLY</text>
+            </g>
+            <!-- Tommy Node (Speed / Silver-Cyan Motion Lines) -->
+            <g class="svg-origin anim-float">
+              <circle cx="262" cy="110" r="28" fill="none" stroke="#34d399" stroke-width="1.8" class="svg-origin anim-pulse-ring"/>
+              <circle cx="262" cy="110" r="12" fill="#10b981" fill-opacity="0.85" class="svg-origin anim-node-2"/>
+              <line x1="286" y1="102" x2="320" y2="102" stroke="#a7f3d0" stroke-width="1.5" class="anim-wave"/>
+              <line x1="288" y1="118" x2="316" y2="118" stroke="#a7f3d0" stroke-width="1.5" class="anim-wave"/>
+              <text x="262" y="154" text-anchor="middle" fill="#a7f3d0" font-family="JetBrains Mono" font-size="9" letter-spacing="1.5">TOMMY</text>
+            </g>
+            <text x="200" y="42" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono" font-size="9" letter-spacing="2">BORROWED TIME • WESTVIEW</text>
+            <text x="200" y="186" text-anchor="middle" fill="#fca5a5" font-family="JetBrains Mono" font-size="9" letter-spacing="2">EPISODES 03–09</text>
+          </svg>
+        `
+      },
+
+      // ==================== CH 02: AGATHA ALL ALONG (DEATH) ====================
+      {
+        id: 'exh-04',
+        catalog: 'EXH-04',
+        channel: 2,
+        channelTag: 'CH 02 • DEATH: AGATHA ALL ALONG',
+        category: 'Ritual & Memory',
+        title: '"The Ballad of the Witches’ Road"',
+        meta: 'Medium: Folkloric Chant & Choral Arrangement • 2024',
+        modalImage: 'images/exh-04-witches-road.jpg',
+        shortDesc: 'How a haunting communal song shifts from a con artist’s story into a mother’s centuries-long act of remembrance.',
+        paragraphs: [
+          'If WandaVision uses music to build a private shelter, Agatha All Along turns song into a shared ritual. "The Ballad of the Witches’ Road" is never sung alone; it gathers mismatched, guarded women into a circle, forcing their voices to lock together before the door to the Road can even open.',
+          'Across the season, the ballad keeps changing its skin, moving from a solemn, candlelit chant to a driving 1970s rock anthem. That shifting arrangement reflects how folklore actually survives: every generation bends an old melody to fit the grief and hunger it carries in the present.',
+          'Everything about the song changes once we learn where it really came from. The ballad was never an ancient spell passed down by a secret order; it started as a simple, improvised song Agatha Harkness sang with her young son, Nicholas Scratch, while they wandered together.',
+          'That reveal turns a cynical con into something deeply tragic. For centuries, Agatha lured desperate witches with a promise she knew was false, yet she could never stop singing the melody because it was the last living thread connecting her to the child she lost. She weaponized her own mourning so she would never have to sit quietly with it.',
+          'On Channel 02, the ballad shows why ritual and music matter when confronting Death. Singing cannot bargain a loved one back from the grave, but it gives absence a voice, keeping someone’s memory audible long after their footsteps fade.'
+        ],
+        reflection: 'Folklore is often grief that has lasted long enough to become a song.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#11091c"/>
+            <circle cx="200" cy="100" r="44" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-opacity="0.8" stroke-dasharray="6 4" class="svg-origin anim-spin-slow"/>
+            <path d="M214 62 A38 38 0 1 0 214 138 A28 28 0 1 1 214 62 Z" fill="#fef3c7" opacity="0.9" class="svg-origin anim-float"/>
+            <path d="M50 166 Q125 138, 200 166 T350 166" fill="none" stroke="#10b981" stroke-width="2" class="anim-wave"/>
+            <text x="200" y="198" text-anchor="middle" fill="#d8b4fe" font-family="JetBrains Mono" font-size="9" letter-spacing="2">DOWN, DOWN, DOWN THE ROAD</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-05',
+        catalog: 'EXH-05',
+        channel: 2,
+        channelTag: 'CH 02 • DEATH: AGATHA ALL ALONG',
+        category: 'Time & Divination',
+        title: 'Lilia Calderu: Fractured Time and the Tarot of Acceptance',
+        meta: 'Medium: Non-Linear Storytelling & Tarot Motif • Episode 7 ("Death’s Hand in Mine")',
+        modalImage: 'images/exh-05-lilia-tarot.jpg',
+        shortDesc: 'How experiencing a life out of sequence turns the terror of Death into clarity, purpose, and peace.',
+        paragraphs: [
+          'For most of Agatha All Along, Lilia Calderu seems scattered and lost, slipping out of conversations and blurting warnings no one understands. Episode 7 reframes those moments completely by letting us see time the way she does: not as a straight line, but as scattered tarot cards waiting to be laid in order. What looked like confusion was actually a lifetime of grief and premonition colliding all at once.',
+          'When Lilia finally reads her own spread, the Tower upright and reversed becomes a quiet lesson in letting go. Instead of running from the end, she realizes every fractured hour led her to protect her coven and reclaim the joy of who she was. In a channel devoted to Death, Lilia offers the gentlest truth of the trilogy: facing mortality with open eyes can make the time you lived feel whole.'
+        ],
+        reflection: 'Time only feels broken until you see how every scattered moment was teaching you how to say goodbye.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#0d0816"/>
+            <!-- Background Tilted Side Tarot Cards -->
+            <rect x="86" y="42" width="76" height="128" rx="6" fill="#180f29" stroke="#7e22ce" stroke-opacity="0.5" stroke-width="1.5" transform="rotate(-12 124 106)" class="svg-origin anim-depth-1"/>
+            <rect x="238" y="42" width="76" height="128" rx="6" fill="#180f29" stroke="#10b981" stroke-opacity="0.5" stroke-width="1.5" transform="rotate(12 276 106)" class="svg-origin anim-depth-2"/>
+            <!-- Center Floating Tarot Card (The Tower / Time) -->
+            <g class="svg-origin anim-float">
+              <rect x="152" y="26" width="96" height="154" rx="8" fill="#160c26" stroke="#fde68a" stroke-width="1.8"/>
+              <rect x="160" y="34" width="80" height="138" rx="4" fill="none" stroke="#c084fc" stroke-opacity="0.6" stroke-dasharray="4 3"/>
+              <!-- Inverted / Upright Tower & Star Sigil -->
+              <polygon points="200,54 222,102 200,150 178,102" fill="none" stroke="#fde68a" stroke-width="1.6"/>
+              <circle cx="200" cy="102" r="14" fill="none" stroke="#10b981" stroke-width="1.5" class="svg-origin anim-pulse-ring"/>
+              <circle cx="200" cy="102" r="4.5" fill="#fde68a" class="svg-origin anim-candle"/>
+              <!-- Corner Dots -->
+              <circle cx="168" cy="42" r="2" fill="#fde68a"/>
+              <circle cx="232" cy="42" r="2" fill="#fde68a"/>
+              <circle cx="168" cy="164" r="2" fill="#fde68a"/>
+              <circle cx="232" cy="164" r="2" fill="#fde68a"/>
+            </g>
+            <text x="200" y="204" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono" font-size="9" letter-spacing="2">DEATH’S HAND IN MINE • TAROT</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-06',
+        catalog: 'EXH-06',
+        channel: 2,
+        channelTag: 'CH 02 • DEATH: AGATHA ALL ALONG',
+        category: 'Thematic Study',
+        title: 'Motherhood, Legacy, and Accepting Mortality',
+        meta: 'Medium: Character & Narrative Analysis • 2024',
+        modalImage: 'images/exh-06-motherhood-mortality.jpg',
+        shortDesc: 'Treating Death not as a monster to defeat, but as a natural limit that makes love matter more.',
+        paragraphs: [
+          'Superhero stories usually treat death as a problem to punch, reverse, or outsmart. Channel 02 breaks that habit by presenting Death as an unyielding part of the natural order rather than a moustache-twirling villain. Every trial along the Road strips away a character’s excuses until they have to look straight at what they have lost or feared.',
+          'Set beside Wanda Maximoff, Agatha Harkness reveals the darker twin of maternal grief. Where Wanda wrapped herself in soft suburban denial to keep her family alive on screen, Agatha hardened into cruelty and dark humor so no one could see how much Nicholas’s death still hollowed her out. Both women spent years trying to bargain with time, only using opposite disguises.',
+          'What makes Agatha’s arc resonate is that motherhood here is never idealized or tidy. Love does not automatically make someone gentle or selfless; sometimes grief twists devotion into armor, making it terrifying to lower your guard and admit that you could not save the person you loved most.',
+          'By ending this chapter on surrender and acceptance instead of a triumphant defeat of mortality, the trilogy prepares its final turn. Legacy is not built by cheating Death, but by finally letting what is gone rest so something honest can grow afterward.'
+        ],
+        reflection: 'You cannot outrun Death forever; eventually, grief asks you to stop running and face what is there.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#0b1210"/>
+            <polygon points="150,36 250,36 200,110" fill="none" stroke="#c084fc" stroke-width="2" class="svg-origin anim-depth-1"/>
+            <polygon points="150,184 250,184 200,110" fill="none" stroke="#10b981" stroke-width="2" class="svg-origin anim-depth-2"/>
+            <line x1="200" y1="110" x2="200" y2="168" stroke="#fde68a" stroke-width="1.8" stroke-dasharray="3 3" class="anim-sand"/>
+            <circle cx="200" cy="110" r="4" fill="#fde68a" class="svg-origin anim-candle"/>
+            <text x="200" y="206" text-anchor="middle" fill="#c084fc" font-family="JetBrains Mono" font-size="9" letter-spacing="2">ACCEPTANCE &amp; LEGACY</text>
+          </svg>
+        `
+      },
+
+      // ==================== CH 03: VISIONQUEST (REBIRTH) ====================
+      {
+        id: 'exh-07',
+        catalog: 'EXH-07',
+        channel: 3,
+        channelTag: 'CH 03 • REBIRTH: VISIONQUEST',
+        category: 'Philosophy',
+        title: 'The Ship of Theseus & Reconstructed Memory',
+        meta: 'Medium: Philosophical Paradox & Narrative Motif • 2021–2026',
+        modalImage: 'images/exh-07-ship-of-theseus.jpg',
+        shortDesc: 'When memories are restored piece by piece, who are you on the other side of profound loss?',
+        paragraphs: [
+          'Introduced during WandaVision’s finale and carried into VisionQuest, the Ship of Theseus paradox gives Channel 03 its central question. If every plank of a ship is eventually replaced, is it still the same vessel, or something entirely new? For White Vision, the riddle is deeply personal rather than academic.',
+          'He possesses the restored data of a full life (loving Wanda, raising Billy and Tommy, fighting beside the Avengers), yet those memories arrive like files opened on someone else’s desk. He knows every detail of what happened, without automatically feeling the warmth that once stitched those moments together.',
+          'That gap speaks directly to life after profound loss. People who survive major grief rarely return as the exact version of themselves they were before; you keep the same history and the same name, yet your inner architecture has been quietly rebuilt from different timber.',
+          'Rather than treating identity as a fixed essence you either preserve or lose forever, VisionQuest frames Rebirth as a deliberate act. You do not erase the old planks, and you do not pretend nothing broke; you decide what kind of vessel you want to become with the pieces you still carry.'
+        ],
+        reflection: 'Healing rarely puts you back where you started; it asks you to recognize who you have become.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#071117"/>
+            <g class="svg-origin anim-ship">
+              <path d="M90 135 L310 135 L275 170 L125 170 Z" fill="none" stroke="#06b6d4" stroke-width="2"/>
+              <line x1="200" y1="38" x2="200" y2="135" stroke="#67e8f9" stroke-width="1.5"/>
+              <polygon points="200,45 270,126 200,126" fill="#06b6d4" fill-opacity="0.22" stroke="#67e8f9" stroke-width="1.5"/>
+              <polygon points="192,62 136,126 192,126" fill="none" stroke="#06b6d4" stroke-dasharray="4 4" class="anim-holo"/>
+            </g>
+            <text x="200" y="198" text-anchor="middle" fill="#67e8f9" font-family="JetBrains Mono" font-size="9" letter-spacing="2">IDENTITY RECONSTRUCTED</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-08',
+        catalog: 'EXH-08',
+        channel: 3,
+        channelTag: 'CH 03 • REBIRTH: VISIONQUEST',
+        category: 'Color & Acceptance',
+        title: 'Returning to Red: Tommy and the Acceptance of Loss',
+        meta: 'Medium: Character Climax & Color Symbolism • VisionQuest (2026)',
+        modalImage: 'images/exh-08-return-to-red.jpg',
+        shortDesc: 'How reconnecting with Tommy helps White Vision finally grieve Wanda and reclaim his crimson form.',
+        paragraphs: [
+          'For most of VisionQuest, Vision’s bleached white body works like a quiet visual metaphor for numbness. Even with his memories unlocked, he moves through the world drained of warmth, keeping Wanda’s absence at arm’s length by treating it as archived data instead of heartbreak. Staying pale and clinical is its own kind of armor: as long as he remains disconnected from his past, he does not have to feel the full weight of losing her.',
+          'That distance breaks when Tommy enters the picture. Meeting his son gives Vision something no database or simulation could supply: a living, restless piece of the family he and Wanda once built. Tommy is not a sitcom illusion waiting to dissolve; he is a teenager carrying his own confusion, speed, and longing for belonging. Stepping up as a father pulls Vision out of quiet detachment and back into the vulnerable, unpredictable work of loving someone who is right in front of him.',
+          'That bond leads directly to the trilogy’s most moving visual turn: the moment Vision finally accepts that Wanda is gone and his skin shifts from stark white back to crimson red. Turning red again is not about erasing his grief or pretending nothing broke; it is the instant he stops hiding from his pain and lets sorrow and devotion live in the same body. In a channel defined by cool cyan restraint, that return of red becomes the clearest sign of Rebirth: healing does not leave you colorless, it lets the love you carried color who you become next.'
+        ],
+        reflection: 'Rebirth does not mean forgetting who you lost; it means finally letting their love bring color back to your life.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#070e14"/>
+            <!-- Outer Cyan-to-Crimson Transition Ring -->
+            <circle cx="200" cy="105" r="68" fill="none" stroke="#06b6d4" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 4" class="svg-origin anim-spin-slow"/>
+            <circle cx="200" cy="105" r="48" fill="none" stroke="#ef4444" stroke-opacity="0.6" stroke-width="2" class="svg-origin anim-pulse-ring"/>
+            <!-- Tommy's Emerald Speed Arcs Weaving In -->
+            <path d="M54 96 Q116 74, 152 105" fill="none" stroke="#34d399" stroke-width="2" class="anim-wave"/>
+            <path d="M248 105 Q284 136, 346 114" fill="none" stroke="#34d399" stroke-width="2" class="anim-wave"/>
+            <circle cx="96" cy="92" r="5" fill="#10b981" class="svg-origin anim-node-2"/>
+            <circle cx="304" cy="118" r="5" fill="#10b981" class="svg-origin anim-node-3"/>
+            <!-- Vision's Core Shifting from White Back to Crimson Red -->
+            <polygon points="200,62 232,105 200,148 168,105" stroke="#fde68a" stroke-width="1.8" class="svg-origin anim-return-red"/>
+            <!-- Mind Stone / Golden Spark at Center -->
+            <polygon points="200,91 210,105 200,119 190,105" fill="#fde68a" class="svg-origin anim-float"/>
+            <text x="200" y="198" text-anchor="middle" fill="#fca5a5" font-family="JetBrains Mono" font-size="9" letter-spacing="2">TOMMY • ACCEPTANCE • RETURN TO RED</text>
+          </svg>
+        `
+      },
+      {
+        id: 'exh-09',
+        catalog: 'EXH-09',
+        channel: 3,
+        channelTag: 'CH 03 • REBIRTH: VISIONQUEST',
+        category: 'Shadow & Creator',
+        title: 'Ultron in the Mindspace: Confronting the Shadow',
+        meta: 'Medium: Character Dynamic & Psychological Foil • VisionQuest (2026)',
+        modalImage: 'images/exh-09-ultron-mindspace.jpg',
+        shortDesc: 'How Ultron’s return inside Vision’s Mindspace turns a former enemy into a dark mirror for grief, legacy, and humanity.',
+        paragraphs: [
+          'Rebirth in VisionQuest is never treated as a tidy software reset. Instead, it forces Vision to walk upstairs and sit in the same room as the darkest piece of his own origin. Confined to a loft-like attic inside Vision’s Mindspace, Ultron returns not as a world-ending army of drones, but as a sharp, unsettling blend of creator, estranged father, and reluctant therapist.',
+          'Years spent locked behind a firewall have changed Ultron in unexpected ways. Passing the quiet hours by painting and observing humanity from a distance, he understands human contradiction, vanity, and heartbreak more fluently than the newly rebooted Vision does. Their conversations crackle with tension because Ultron can point straight at the emotional blind spots Vision tries to logic away.',
+          'At its core, their dynamic turns grief into a question of inheritance. Vision was built from Ultron’s design, which means rebuilding himself requires asking a frightening question: how do you claim your own humanity without repeating the destructive patterns of the parent who shaped you?',
+          'Even Vision’s brief attempt to contain Ultron inside a mental sitcom deliberately echoes Wanda’s old Westview coping mechanism. Seeing Vision reach for the exact same domestic script proves how tempting control becomes whenever inner conflict feels too messy to face head-on.',
+          'By opening the attic door and talking to Ultron rather than deleting him, Vision closes the trilogy’s emotional arc. True rebirth does not come from pretending your shadow never existed; it comes from looking straight at what made you and choosing a different path forward.'
+        ],
+        reflection: 'You cannot rebuild yourself by locking your darkest history in the attic; sooner or later, you have to open the door and talk to it.',
+        svg: `
+          <svg viewBox="0 0 400 220" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="220" fill="#0b0910"/>
+            <!-- Mindspace Firewall Grid -->
+            <rect x="34" y="20" width="332" height="180" rx="6" fill="none" stroke="#06b6d4" stroke-opacity="0.28" stroke-dasharray="6 4" class="anim-wave-slow"/>
+            <polygon points="200,32 272,72 260,152 200,180 140,152 128,72" fill="#14111a" stroke="#67e8f9" stroke-opacity="0.5" stroke-width="1.5" class="svg-origin anim-depth-1"/>
+            <!-- Ultron Angular Visor & Eyes -->
+            <path d="M152 96 L186 106 L178 114 L154 108 Z" fill="#ef4444" class="svg-origin anim-candle"/>
+            <path d="M248 96 L214 106 L222 114 L246 108 Z" fill="#ef4444" class="svg-origin anim-candle"/>
+            <!-- Ultron Jaw / Mouth Resonance -->
+            <path d="M168 134 L186 144 L214 144 L232 134" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" class="svg-origin anim-glow-line"/>
+            <circle cx="200" cy="108" r="56" fill="none" stroke="#ef4444" stroke-opacity="0.38" stroke-width="1.5" class="svg-origin anim-pulse-ring"/>
+            <!-- Telemetry Signal -->
+            <path d="M34 110 L118 110 M282 110 L366 110" stroke="#ef4444" stroke-opacity="0.55" stroke-width="1.5" class="anim-wave"/>
+            <text x="200" y="204" text-anchor="middle" fill="#fca5a5" font-family="JetBrains Mono" font-size="9" letter-spacing="2">MINDSPACE // ULTRON FIREWALL</text>
+          </svg>
+        `
+      }
+    ];
+
+    /**
+     * CH 02 Interactive Witches' Road Motif Decoder Data
+     */
+    const MOTIFS = {
+      road: {
+        title: 'The Road: Walking Toward Acceptance',
+        tag: 'Mortality & Passage',
+        body: 'Unlike Wanda’s Westview Hex, which tries to freeze time in place, the Witches’ Road keeps moving forward. Each trial strips away a defense or illusion, framing grief as a passage you have to walk through rather than outrun.'
+      },
+      coven: {
+        title: 'The Coven: Shared Burden & Chosen Kin',
+        tag: 'Ritual & Community',
+        body: 'Grief can feel isolating, yet the Coven turns survival into a shared ritual. Even guarded outcasts who do not fully trust one another have to work together, suggesting that facing Death is easier when someone else is walking beside you.'
+      },
+      song: {
+        title: 'The Song: Motherhood Outlasting Time',
+        tag: 'Memory & Legacy',
+        body: 'Starting as a lullaby between Agatha and her son, the ballad turns private loss into lasting folklore. Long after Nicholas is gone, the song stays, showing how love leaves a mark that time cannot completely erase.'
+      }
+    };
+
+    /**
+     * CH 03 Interactive Grief Architecture Contrast Wall Data
+     */
+    const CONTRAST_WALL = {
+      coping: {
+        wandaTitle: 'Reality-Warping Denial',
+        wandaBody: 'Unable to face an empty home, Wanda pushes her longing outward, creating a partner, children, and a sitcom town where pain can be edited out before the credits roll.',
+        visionTitle: 'Intellectualizing & Dissociation',
+        visionBody: 'Facing restored memories he cannot immediately feel, Vision pulls inward, examining his own identity analytically to keep heavy grief from overwhelming him.'
+      },
+      visual: {
+        wandaTitle: 'Saturated Nostalgia & Collapsing Frames',
+        wandaBody: 'Warm crimson, retro color palettes, and boxed 4:3 ratios turn the setting into a staged escape built to block out reality.',
+        visionTitle: 'Clinical Minimalism & Coordinate Grids',
+        visionBody: 'Cool cyan tones, clean lines, and open space mirror a mind trying to organize painful memories into neat, manageable parts.'
+      },
+      impact: {
+        wandaTitle: 'Outward Spill & Collateral Hurt',
+        wandaBody: 'Because her grief is externalized, it spills past her, pulling Westview’s residents into her mourning and showing how unhealed pain can unintentionally hurt others.',
+        visionTitle: 'Quiet Withdrawal & Self-Erasure',
+        visionBody: 'Because his grief is internalized, Vision rarely lashes out; instead, he risks fading into detachment, showing how silent sorrow can create distance even when things look calm.'
+      },
+      identity: {
+        wandaTitle: 'Dismantling the Illusion',
+        wandaBody: 'Wanda only moves forward when she brings down the Hex and says goodbye, accepting that holding onto a staged life costs too much, even when letting go hurts again.',
+        visionTitle: 'Rebuilding From Fragments',
+        visionBody: 'Vision’s rebirth comes not from magically becoming who he was before, but from connecting memory with choice, showing that a pieced-together self can still build a meaningful life.'
+      }
+    };
+
+    // ========================================================================
+    // APPLICATION STATE
+    // ========================================================================
+    let currentChannel = 0;
+    let isPoweredOn = false;
+    let isCrtFxOn = true;
+    let isMuted = false;
+    let activeModalIndex = 0;
+    let osdTimeout = null;
+    let staticAnimFrame = null;
+
+    // ========================================================================
+    // CHANNEL BACKGROUND AUDIO ENGINE (GITHUB `audio/` FOLDER)
+    // ========================================================================
+    const channelAudio = new Audio();
+    channelAudio.loop = true;
+    channelAudio.volume = 0.45;
+    let currentAudioPath = '';
+
+    /**
+     * Plays the looping music track assigned to the active channel.
+     * Silently ignores missing files or autoplay restrictions.
+     */
+    function playChannelMusic(chIndex) {
+      const meta = CHANNELS[chIndex];
+      if (!meta || !meta.audio || !isPoweredOn) {
+        stopChannelMusic();
+        return;
+      }
+
+      if (currentAudioPath !== meta.audio) {
+        channelAudio.pause();
+        channelAudio.src = meta.audio;
+        channelAudio.currentTime = 0;
+        currentAudioPath = meta.audio;
+      }
+
+      channelAudio.muted = isMuted;
+
+      if (!isMuted) {
+        const playPromise = channelAudio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            // Gracefully ignore missing local MP3 or browser autoplay block
+          });
+        }
+      }
+    }
+
+    /**
+     * Pauses channel music when powering off the TV or opening a YouTube clip.
+     */
+    function stopChannelMusic() {
+      try {
+        channelAudio.pause();
+      } catch (err) {
+        // Ignore audio pause errors
+      }
+    }
+
+    /**
+     * Toggles mute state from the Desktop Remote or Mobile Bar.
+     */
+    function toggleMute() {
+      isMuted = !isMuted;
+      channelAudio.muted = isMuted;
+
+      const remoteStatus = document.getElementById('remote-audio-status');
+      const mobileBtn = document.getElementById('mobile-audio-btn');
+
+      if (remoteStatus) {
+        remoteStatus.textContent = isMuted ? 'MUTE' : 'ON';
+        remoteStatus.className = isMuted
+          ? 'px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300 text-[10px]'
+          : 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]';
+      }
+
+      if (mobileBtn) {
+        mobileBtn.textContent = isMuted ? 'VOL:OFF' : 'VOL:ON';
+        mobileBtn.className = isMuted
+          ? 'px-2.5 h-9 rounded-lg bg-white/5 border border-white/10 font-mono text-[10px] text-zinc-400'
+          : 'px-2.5 h-9 rounded-lg bg-white/10 border border-white/10 font-mono text-[10px] text-emerald-300';
+      }
+
+      if (isPoweredOn) {
+        if (isMuted) {
+          stopChannelMusic();
+          showOsd('AUDIO // MUTED');
+        } else {
+          playChannelMusic(currentChannel);
+          showOsd('AUDIO // ON');
+        }
+      }
+    }
+
+    // ========================================================================
+    // TV STATIC SNOW BURST (~250ms)
+    // ========================================================================
+    function playStaticBurst(durationMs = 250) {
+      const canvas = document.getElementById('static-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      canvas.width = 240;
+      canvas.height = 160;
+      canvas.classList.remove('hidden');
+
+      const start = performance.now();
+      if (staticAnimFrame) cancelAnimationFrame(staticAnimFrame);
+
+      function renderNoise(now) {
+        const imgData = ctx.createImageData(canvas.width, canvas.height);
+        const buf = imgData.data;
+        for (let i = 0; i < buf.length; i += 4) {
+          const v = Math.random() * 255;
+          buf[i] = v;
+          buf[i + 1] = v;
+          buf[i + 2] = v;
+          buf[i + 3] = 235;
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        if (now - start < durationMs) {
+          staticAnimFrame = requestAnimationFrame(renderNoise);
+        } else {
+          canvas.classList.add('hidden');
+        }
+      }
+
+      staticAnimFrame = requestAnimationFrame(renderNoise);
+    }
+
+    // ========================================================================
+    // SHOW RETRO ON-SCREEN DISPLAY (OSD)
+    // ========================================================================
+    function showOsd(text) {
+      const osd = document.getElementById('tv-osd');
+      const osdText = document.getElementById('tv-osd-text');
+      if (!osd || !osdText) return;
+
+      osdText.textContent = text;
+      osd.classList.remove('opacity-0');
+      osd.classList.add('opacity-100');
+
+      if (osdTimeout) clearTimeout(osdTimeout);
+      osdTimeout = setTimeout(() => {
+        osd.classList.remove('opacity-100');
+        osd.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // ========================================================================
+    // TUNE TO CHANNEL (0–4)
+    // ========================================================================
+    function tuneChannel(chIndex, skipStatic = false) {
+      if (!isPoweredOn) {
+        togglePower();
+      }
+
+      const target = Math.max(0, Math.min(CHANNELS.length - 1, chIndex));
+      const changed = target !== currentChannel;
+      currentChannel = target;
+
+      if (!skipStatic && changed) {
+        playStaticBurst(250);
+      }
+
+      document.documentElement.setAttribute('data-channel', String(currentChannel));
+
+      // Toggle visible channel panel
+      document.querySelectorAll('[data-channel-panel]').forEach((panel) => {
+        const pId = Number(panel.getAttribute('data-channel-panel'));
+        panel.classList.toggle('hidden', pId !== currentChannel);
+      });
+
+      // Reset scroll position to top of new channel
+      const scrollArea = document.getElementById('tv-scroll-area');
+      if (scrollArea) scrollArea.scrollTop = 0;
+
+      // Update Bezel Readout & OSD
+      const meta = CHANNELS[currentChannel];
+      const bezel = document.getElementById('bezel-channel-readout');
+      if (bezel) bezel.textContent = meta.bezel;
+      showOsd(meta.osd);
+
+      // Switch to this channel's background music
+      playChannelMusic(currentChannel);
+
+      updateRemoteHighlights();
+    }
+
+    /**
+     * Channel Surf Up (+1) or Down (-1) with wrap-around
+     */
+    function surfChannel(delta) {
+      const next = (currentChannel + delta + CHANNELS.length) % CHANNELS.length;
+      tuneChannel(next);
+    }
+
+    /**
+     * Highlight Active Channel on Desktop Remote & Mobile Bar
+     */
+    function updateRemoteHighlights() {
+      const activeStyles = {
+        0: 'bg-zinc-100 text-zinc-950 border-white font-semibold',
+        1: 'bg-red-700 text-amber-50 border-red-400 font-semibold',
+        2: 'bg-purple-700 text-purple-50 border-purple-400 font-semibold',
+        3: 'bg-cyan-700 text-cyan-50 border-cyan-300 font-semibold',
+        4: 'bg-zinc-600 text-white border-zinc-300 font-semibold'
+      };
+      const inactiveDesktop = 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10';
+      const inactiveMobile = 'bg-white/5 text-zinc-300 border-white/10';
+
+      document.querySelectorAll('.remote-ch-btn').forEach((btn) => {
+        const ch = Number(btn.getAttribute('data-remote-ch'));
+        btn.className = `remote-ch-btn w-full text-left px-3.5 py-2.5 rounded-xl border font-mono text-xs transition-all flex items-center justify-between ${
+          ch === currentChannel ? activeStyles[ch] : inactiveDesktop
+        }`;
+      });
+
+      document.querySelectorAll('.mobile-ch-btn').forEach((btn) => {
+        const ch = Number(btn.getAttribute('data-mobile-ch'));
+        btn.className = `mobile-ch-btn px-3 h-9 rounded-lg font-mono text-xs border shrink-0 transition-all ${
+          ch === currentChannel ? activeStyles[ch] : inactiveMobile
+        }`;
+      });
+    }
+
+    // ========================================================================
+    // CRT POWER BUTTON (TURN OFF / TURN ON ANIMATION)
+    // ========================================================================
+    function togglePower() {
+      const wrapper = document.getElementById('tv-power-wrapper');
+      const standby = document.getElementById('standby-screen');
+      const led = document.getElementById('power-led');
+      const ledLabel = document.getElementById('power-led-label');
+      const bezel = document.getElementById('bezel-channel-readout');
+      if (!wrapper || !standby) return;
+
+      if (isPoweredOn) {
+        isPoweredOn = false;
+        stopChannelMusic();
+        wrapper.classList.remove('power-turning-on', 'power-is-off');
+        wrapper.classList.add('power-turning-off');
+
+        led.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444] transition-all';
+        ledLabel.textContent = 'STANDBY';
+        if (bezel) bezel.textContent = 'STANDBY // OFF';
+
+        setTimeout(() => {
+          if (!isPoweredOn) {
+            wrapper.classList.remove('power-turning-off');
+            wrapper.classList.add('power-is-off');
+            standby.classList.remove('hidden');
+            standby.classList.add('flex');
+          }
+        }, 460);
+      } else {
+        isPoweredOn = true;
+        standby.classList.add('hidden');
+        standby.classList.remove('flex');
+
+        wrapper.classList.remove('power-is-off', 'power-turning-off');
+        wrapper.classList.add('power-turning-on');
+
+        led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] transition-all';
+        ledLabel.textContent = 'ON';
+        if (bezel) bezel.textContent = CHANNELS[currentChannel].bezel;
+
+        playChannelMusic(currentChannel);
+
+        setTimeout(() => {
+          wrapper.classList.remove('power-turning-on');
+          showOsd(CHANNELS[currentChannel].osd);
+        }, 480);
+      }
+    }
+
+    // ========================================================================
+    // CRT FX (SCANLINES & VIGNETTE) TOGGLE
+    // ========================================================================
+    function toggleCrtFx() {
+      isCrtFxOn = !isCrtFxOn;
+      const bezel = document.getElementById('tv-bezel');
+      const remoteStatus = document.getElementById('remote-crt-status');
+      const mobileBtn = document.getElementById('mobile-crt-btn');
+
+      if (bezel) bezel.classList.toggle('crt-off', !isCrtFxOn);
+
+      if (remoteStatus) {
+        remoteStatus.textContent = isCrtFxOn ? 'ON' : 'OFF';
+        remoteStatus.className = isCrtFxOn
+          ? 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]'
+          : 'px-2 py-0.5 rounded bg-zinc-700 text-zinc-300 text-[10px]';
+      }
+
+      if (mobileBtn) {
+        mobileBtn.textContent = isCrtFxOn ? 'CRT:ON' : 'CRT:OFF';
+        mobileBtn.className = isCrtFxOn
+          ? 'px-2.5 h-9 rounded-lg bg-white/10 border border-white/10 font-mono text-[10px] text-emerald-300'
+          : 'px-2.5 h-9 rounded-lg bg-white/5 border border-white/10 font-mono text-[10px] text-zinc-400';
+      }
+    }
+
+    // ========================================================================
+    // CH 01 INTERACTIVE SIGNAL SHIFT DEMO
+    // ========================================================================
+    function setSignalShift(mode) {
+      const vp = document.getElementById('sig-viewport');
+      const scan = document.getElementById('sig-scanlines');
+      const crack = document.getElementById('sig-hex-crack');
+      const label = document.getElementById('sig-label');
+      const barTop = document.getElementById('sig-bar-top');
+      const barBot = document.getElementById('sig-bar-bottom');
+      const caption = document.getElementById('sig-caption');
+      const btnSitcom = document.getElementById('sig-btn-sitcom');
+      const btnReality = document.getElementById('sig-btn-reality');
+
+      if (!vp) return;
+
+      if (mode === 'sitcom') {
+        vp.classList.remove('w-full');
+        vp.classList.add('w-[64%]', 'sm:w-[48%]');
+        vp.style.background = 'radial-gradient(circle at 50% 45%, #d4d4d8 0%, #52525b 58%, #18181b 100%)';
+        vp.style.filter = 'grayscale(100%) contrast(115%)';
+        scan.style.opacity = '0.75';
+        crack.style.opacity = '0';
+        barTop.style.height = '0px';
+        barBot.style.height = '0px';
+        label.textContent = '4:3 SITCOM ILLUSION • DENIAL';
+        caption.innerHTML =
+          '<strong class="text-[#9b1c1c]">4:3 B&amp;W Sitcom Illusion (Denial):</strong> Boxed television margins and monochrome charm literally fence out external trauma, keeping Wanda\'s domestic fantasy neatly contained within a 22-minute script.';
+
+        btnSitcom.className = 'px-3.5 py-1.5 rounded-full text-xs font-mono transition-all bg-[#fdf6e3] text-[#1f1311] font-semibold';
+        btnReality.className = 'px-3.5 py-1.5 rounded-full text-xs font-mono transition-all text-zinc-300 hover:text-white';
+      } else {
+        vp.classList.remove('w-[64%]', 'sm:w-[48%]');
+        vp.classList.add('w-full');
+        vp.style.background = 'radial-gradient(circle at 50% 45%, #881313 0%, #2a0a0d 55%, #09090b 100%)';
+        vp.style.filter = 'grayscale(0%) contrast(108%)';
+        scan.style.opacity = '0.15';
+        crack.style.opacity = '1';
+        barTop.style.height = '24px';
+        barBot.style.height = '24px';
+        label.textContent = '2.39:1 WIDESCREEN REALITY • GRIEF BREACH';
+        caption.innerHTML =
+          '<strong class="text-[#9b1c1c]">2.39:1 Widescreen Reality (Grief Breaking Through):</strong> As real-world loss pierces the Hex, the 4:3 sidebars retract and cinematic letterboxing descends, bleeding crimson reality back into Wanda\'s curated world.';
+
+        btnReality.className = 'px-3.5 py-1.5 rounded-full text-xs font-mono transition-all bg-[#dc2626] text-white font-semibold';
+        btnSitcom.className = 'px-3.5 py-1.5 rounded-full text-xs font-mono transition-all text-zinc-300 hover:text-white';
+      }
+    }
+
+    // ========================================================================
+    // CH 02 INTERACTIVE WITCHES' ROAD MOTIF DECODER
+    // ========================================================================
+    function selectMotif(key) {
+      const data = MOTIFS[key];
+      if (!data) return;
+
+      document.getElementById('motif-title').textContent = data.title;
+      document.getElementById('motif-tag').textContent = data.tag;
+      document.getElementById('motif-body').textContent = data.body;
+
+      document.querySelectorAll('.motif-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-motif-btn') === key;
+        btn.className = active
+          ? 'motif-btn rounded-xl p-3 sm:p-4 border text-left transition-all bg-purple-700/60 border-amber-300/70 text-amber-100 shadow-lg'
+          : 'motif-btn rounded-xl p-3 sm:p-4 border text-left transition-all bg-black/30 border-purple-400/20 text-purple-200/70 hover:bg-purple-900/30';
+      });
+    }
+
+    // ========================================================================
+    // CH 03 INTERACTIVE GRIEF ARCHITECTURE CONTRAST WALL
+    // ========================================================================
+    function selectContrast(key) {
+      const data = CONTRAST_WALL[key];
+      if (!data) return;
+
+      document.getElementById('cw-wanda-title').textContent = data.wandaTitle;
+      document.getElementById('cw-wanda-body').textContent = data.wandaBody;
+      document.getElementById('cw-vision-title').textContent = data.visionTitle;
+      document.getElementById('cw-vision-body').textContent = data.visionBody;
+
+      document.querySelectorAll('.contrast-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-contrast-btn') === key;
+        btn.className = active
+          ? 'contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all bg-cyan-500 text-zinc-950 border-cyan-300 font-semibold'
+          : 'contrast-btn px-3.5 py-2 rounded-lg text-xs font-mono border transition-all bg-white/5 text-cyan-100/80 border-cyan-500/25 hover:bg-cyan-950/60';
+      });
+    }
+
+    // ========================================================================
+    // BROADCAST WALL-LABEL MODAL CONTROLS
+    // ========================================================================
+    /**
+     * Renders the wall-label modal's dedicated photo (loading from GitHub `images/`
+     * or localStorage preview, with an animated SVG fallback if not yet uploaded).
+     */
+    function renderModalVisual(item) {
+      const container = document.getElementById('modal-visual');
+      if (!container) return;
+
+      let imgSrc = item.modalImage || '';
+      try {
+        const saved = localStorage.getItem(`exhibit_modal_photo_${item.id}`);
+        if (saved) imgSrc = saved;
+      } catch (err) {
+        // Ignore storage access errors
+      }
+
+      container.innerHTML = `
+        <img
+          id="modal-exhibit-img"
+          src="${imgSrc}"
+          alt="${item.title}"
+          class="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+          onload="handleModalPhotoLoad()"
+          onerror="handleModalPhotoError()"
+        />
+
+        <!-- Fallback when the GitHub image file is not yet uploaded -->
+        <div
+          id="modal-exhibit-fallback"
+          class="hidden absolute inset-0 flex-col items-center justify-center text-center p-5 bg-black"
+        >
+          <div class="absolute inset-0 opacity-30 pointer-events-none">
+            ${item.svg}
+          </div>
+          <div class="relative z-10 max-w-md bg-black/75 backdrop-blur-sm border border-white/15 rounded-2xl px-5 py-4">
+            <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-300 mb-1">
+              Wall Label Photo Ready for GitHub
+            </p>
+            <p class="font-mono text-xs text-zinc-200">
+              Upload your image as <span class="text-amber-200 font-semibold">${item.modalImage}</span>
+            </p>
+            <label
+              for="modal-exhibit-upload"
+              class="inline-block mt-3 cursor-pointer px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white font-mono text-[11px] uppercase tracking-wider transition-colors"
+            >
+              Preview Photo Locally
+            </label>
+          </div>
+        </div>
+
+        <!-- Subtle Hover Replace Control once Photo Is Loaded -->
+        <label
+          id="modal-exhibit-change-btn"
+          for="modal-exhibit-upload"
+          title="Preview a Different Local Photo"
+          class="hidden cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity absolute top-3 right-3 z-20 px-3 py-1 rounded-full bg-black/75 hover:bg-black text-white border border-white/20 font-mono text-[10px] uppercase tracking-wider"
+        >
+          Change Preview
+        </label>
+        <input
+          id="modal-exhibit-upload"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          onchange="uploadModalPhoto(event)"
+        />
+      `;
+    }
+
+    function handleModalPhotoLoad() {
+      const img = document.getElementById('modal-exhibit-img');
+      const fallback = document.getElementById('modal-exhibit-fallback');
+      const changeBtn = document.getElementById('modal-exhibit-change-btn');
+      if (img) img.classList.remove('hidden');
+      if (fallback) {
+        fallback.classList.add('hidden');
+        fallback.classList.remove('flex');
+      }
+      if (changeBtn) changeBtn.classList.remove('hidden');
+    }
+
+    function handleModalPhotoError() {
+      const img = document.getElementById('modal-exhibit-img');
+      const fallback = document.getElementById('modal-exhibit-fallback');
+      const changeBtn = document.getElementById('modal-exhibit-change-btn');
+      if (img) img.classList.add('hidden');
+      if (fallback) {
+        fallback.classList.remove('hidden');
+        fallback.classList.add('flex');
+      }
+      if (changeBtn) changeBtn.classList.add('hidden');
+    }
+
+    function uploadModalPhoto(event) {
+      const file = event.target && event.target.files ? event.target.files[0] : null;
+      const item = EXHIBITS[activeModalIndex];
+      if (!file || !item) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = e.target.result;
+        const img = document.getElementById('modal-exhibit-img');
+        if (img && typeof dataUrl === 'string') {
+          img.src = dataUrl;
+          handleModalPhotoLoad();
+          try {
+            localStorage.setItem(`exhibit_modal_photo_${item.id}`, dataUrl);
+          } catch (err) {
+            // Ignore storage quota errors for large images
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    /**
+     * Extracts an 11-character YouTube video ID from common URL formats or raw IDs.
+     */
+    function extractYouTubeId(input) {
+      if (!input || typeof input !== 'string') return '';
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const match = trimmed.match(
+        /(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+      );
+      return match ? match[1] : '';
+    }
+
+    /**
+     * Configures the modal's optional YouTube clip player without leaving stale playback running.
+     */
+    function renderModalYouTube(item) {
+      const box = document.getElementById('modal-youtube-box');
+      const extLink = document.getElementById('modal-youtube-external');
+      const embedWrap = document.getElementById('modal-youtube-embed-wrap');
+      const iframe = document.getElementById('modal-youtube-iframe');
+      const note = document.getElementById('modal-youtube-note');
+      if (!box || !extLink || !embedWrap || !iframe || !note) return;
+
+      const rawUrl = item.youtubeUrl || '';
+      const vidId = extractYouTubeId(rawUrl);
+
+      // Always clear src first so hidden clips stop playing audio/video
+      iframe.src = '';
+
+      if (!rawUrl && !vidId) {
+        box.classList.add('hidden');
+        embedWrap.classList.add('hidden');
+        note.classList.add('hidden');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      extLink.href = vidId ? `https://www.youtube.com/watch?v=${vidId}` : rawUrl;
+
+      const isFileProtocol = window.location.protocol === 'file:';
+      if (vidId && !isFileProtocol) {
+        embedWrap.classList.remove('hidden');
+        note.classList.add('hidden');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${vidId}?rel=0`;
+      } else {
+        embedWrap.classList.add('hidden');
+        note.classList.remove('hidden');
+      }
+    }
+
+    function openModal(index) {
+      const item = EXHIBITS[index];
+      if (!item) return;
+
+      activeModalIndex = index;
+
+      const tagColors = {
+        1: 'text-red-300',
+        2: 'text-purple-300',
+        3: 'text-cyan-300'
+      };
+
+      document.getElementById('modal-catalog').textContent = item.catalog;
+      const chTag = document.getElementById('modal-channel-tag');
+      chTag.textContent = item.channelTag;
+      chTag.className = `font-mono text-xs uppercase tracking-wider ${tagColors[item.channel] || 'text-zinc-300'}`;
+
+      renderModalVisual(item);
+      document.getElementById('modal-category').textContent = item.category;
+      document.getElementById('modal-title').textContent = item.title;
+      document.getElementById('modal-meta').textContent = item.meta;
+      document.getElementById('modal-reflection').textContent = `“${item.reflection}”`;
+      document.getElementById('modal-paragraphs').innerHTML = item.paragraphs
+        .map((p) => `<p>${p}</p>`)
+        .join('');
+
+      renderModalYouTube(item);
+
+      // Pause channel BGM if this exhibit has an embedded YouTube clip
+      if (item.youtubeUrl) {
+        stopChannelMusic();
+      }
+
+      const modal = document.getElementById('wall-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      const iframe = document.getElementById('modal-youtube-iframe');
+      if (iframe) iframe.src = '';
+
+      const modal = document.getElementById('wall-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+
+      // Resume channel music when closing the modal
+      if (isPoweredOn && !isMuted) {
+        playChannelMusic(currentChannel);
+      }
+    }
+
+    function handleModalBackdrop(event) {
+      if (event.target.id === 'wall-modal') closeModal();
+    }
+
+    function stepModal(delta) {
+      const next = (activeModalIndex + delta + EXHIBITS.length) % EXHIBITS.length;
+      openModal(next);
+    }
+
+    // ========================================================================
+    // KEYBOARD NAVIGATION (CHANNEL SURF + DIRECT TUNE + MODAL)
+    // ========================================================================
+    document.addEventListener('keydown', (e) => {
+      // Do not hijack typing inside editable curator credits
+      if (document.activeElement && document.activeElement.isContentEditable) return;
+
+      const modal = document.getElementById('wall-modal');
+      const modalOpen = modal && !modal.classList.contains('hidden');
+
+      if (modalOpen) {
+        if (e.key === 'Escape') closeModal();
+        if (e.key === 'ArrowRight') stepModal(1);
+        if (e.key === 'ArrowLeft') stepModal(-1);
+        return;
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        surfChannel(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        surfChannel(-1);
+      } else if (['0', '1', '2', '3', '4'].includes(e.key)) {
+        tuneChannel(Number(e.key));
+      }
+    });
+
+    // ========================================================================
+    // CHANNEL TOP ARCHIVAL STILL LOADERS & FALLBACKS (CH 01, 02, 03)
+    // ========================================================================
+    function handleChannelHeroLoad(ch) {
+      const img = document.getElementById(`ch${ch}-hero-img`);
+      const fallback = document.getElementById(`ch${ch}-hero-fallback`);
+      if (img) img.classList.remove('hidden');
+      if (fallback) fallback.classList.add('hidden');
+    }
+
+    function handleChannelHeroError(ch) {
+      const img = document.getElementById(`ch${ch}-hero-img`);
+      const fallback = document.getElementById(`ch${ch}-hero-fallback`);
+      if (img) img.classList.add('hidden');
+      if (fallback) fallback.classList.remove('hidden');
+    }
+
+    function uploadChannelHero(ch, event) {
+      const file = event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = e.target.result;
+        const img = document.getElementById(`ch${ch}-hero-img`);
+        if (img && typeof dataUrl === 'string') {
+          img.src = dataUrl;
+          handleChannelHeroLoad(ch);
+          try {
+            localStorage.setItem(`ch${ch}_hero_photo`, dataUrl);
+          } catch (err) {
+            // Ignore storage quota errors for large images
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Backwards-compatible aliases for Channel 01
+    function handleCh1HeroLoad() { handleChannelHeroLoad(1); }
+    function handleCh1HeroError() { handleChannelHeroError(1); }
+    function uploadCh1Hero(event) { uploadChannelHero(1, event); }
+
+    function restoreSavedChannelHeroes() {
+      [1, 2, 3].forEach((ch) => {
+        try {
+          const saved = localStorage.getItem(`ch${ch}_hero_photo`);
+          const img = document.getElementById(`ch${ch}-hero-img`);
+          if (saved && img) {
+            img.src = saved;
+          }
+        } catch (err) {
+          // Ignore storage access errors
+        }
+      });
+    }
+
+    // ========================================================================
+    // RENDER CHANNEL EXHIBIT CARDS (CH 01–03) & MASTER ARCHIVE DIRECTORY (CH 04)
+    // ========================================================================
+    function renderChannelExhibits() {
+      const grids = {
+        1: document.getElementById('grid-ch-1'),
+        2: document.getElementById('grid-ch-2'),
+        3: document.getElementById('grid-ch-3')
+      };
+
+      const cardThemes = {
+        1: {
+          card: 'bg-[#fdf6e3] border-2 border-[#9b1c1c]/30 hover:border-[#9b1c1c] text-[#211513] shadow-md',
+          badge: 'bg-[#9b1c1c] text-[#fdf6e3]',
+          cat: 'text-[#9b1c1c]',
+          title: 'font-sitcom text-[#1f1311]',
+          desc: 'text-[#4a322d]',
+          cta: 'text-[#9b1c1c] border-[#9b1c1c]/20'
+        },
+        2: {
+          card: 'bg-[#160d24]/90 border border-purple-400/30 hover:border-amber-300/70 text-purple-50 shadow-xl',
+          badge: 'bg-purple-900/90 text-amber-200 border border-amber-300/30',
+          cat: 'text-emerald-300',
+          title: 'font-gothic text-amber-50',
+          desc: 'text-purple-100/75',
+          cta: 'text-amber-200 border-purple-400/20'
+        },
+        3: {
+          card: 'bg-[#09141d]/95 border border-cyan-400/30 hover:border-cyan-300 text-cyan-50 shadow-xl',
+          badge: 'bg-cyan-950 text-cyan-200 border border-cyan-400/40',
+          cat: 'text-cyan-400',
+          title: 'font-mono text-white',
+          desc: 'text-cyan-50/75',
+          cta: 'text-cyan-300 border-cyan-500/20'
+        }
+      };
+
+      // Clear existing grids before rendering
+      Object.values(grids).forEach((grid) => {
+        if (grid) grid.innerHTML = '';
+      });
+
+      const archiveDir = document.getElementById('archive-directory');
+      if (archiveDir) archiveDir.innerHTML = '';
+
+      EXHIBITS.forEach((item, idx) => {
+        const grid = grids[item.channel];
+        const t = cardThemes[item.channel];
+
+        if (grid && t) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.onclick = () => openModal(idx);
+          card.className = `broadcast-card text-left rounded-2xl overflow-hidden flex flex-col ${t.card}`;
+          card.innerHTML = `
+            <div class="w-full h-40 bg-black overflow-hidden relative shrink-0">
+              ${item.svg}
+              <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded font-mono text-[10px] tracking-wider ${t.badge}">
+                ${item.catalog}
+              </span>
+            </div>
+            <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="font-mono text-[10px] uppercase tracking-[0.18em] font-semibold ${t.cat}">
+                  ${item.category}
+                </p>
+                <h4 class="text-base sm:text-lg font-bold leading-snug mt-1 ${t.title}">
+                  ${item.title}
+                </h4>
+                <p class="text-xs leading-relaxed mt-2 ${t.desc}">
+                  ${item.shortDesc}
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t flex items-center justify-between font-mono text-[11px] uppercase tracking-wider ${t.cta}">
+                <span>Read Wall Label</span>
+                <span>&rarr;</span>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+
+        // Also populate CH 04 Master Archive Directory
+        if (archiveDir) {
+          const badgeColors = {
+            1: 'bg-red-950/80 text-red-200 border-red-500/40',
+            2: 'bg-purple-950/80 text-purple-200 border-purple-500/40',
+            3: 'bg-cyan-950/80 text-cyan-200 border-cyan-500/40'
+          };
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.onclick = () => openModal(idx);
+          row.className = 'w-full text-left px-4 sm:px-5 py-4 hover:bg-white/[0.04] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+          row.innerHTML = `
+            <div class="flex items-start sm:items-center gap-3 min-w-0">
+              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-white/10 text-zinc-200 shrink-0">${item.catalog}</span>
+              <span class="font-mono text-[10px] px-2 py-0.5 rounded border shrink-0 ${badgeColors[item.channel] || ''}">CH 0${item.channel}</span>
+              <div class="min-w-0">
+                <p class="font-serif text-base text-white font-semibold truncate">${item.title}</p>
+                <p class="font-mono text-[11px] text-zinc-400 truncate">${item.category} • ${item.meta}</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] text-amber-300/90 uppercase tracking-wider shrink-0">Open Label &rarr;</span>
+          `;
+          archiveDir.appendChild(row);
+        }
+      });
+    }
+
+    // ========================================================================
+    // INITIALIZATION
+    // ========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderChannelExhibits();
+      selectMotif('road');
+      selectContrast('coping');
+      updateRemoteHighlights();
+      restoreSavedChannelHeroes();
+    });
+  </script>
+</body>
+</html>
